@@ -1,0 +1,48 @@
+{
+  "name": "tuktuk",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*",
+    "libs/*"
+  ],
+  "engines": {
+    "node": "^22.18.0 || ^24.0.0",
+    "npm": ">=10"
+  },
+  "scripts": {
+    "dev": "npm run build:shared && concurrently --kill-others --names shared,website,admin,api \"npm:watch:shared\" \"npm:serve:website\" \"npm:serve:admin\" \"npm:serve:api\"",
+    "build": "npm run build:shared && npm run build --workspaces --if-present",
+    "build:shared": "npm run compile -w @tuktuk/shared",
+    "watch:shared": "npm run compile -w @tuktuk/shared -- --watch --preserveWatchOutput",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "test": "npm run build:shared && npm run test --workspaces --if-present",
+    "db:generate": "npm run db:generate -w api --",
+    "db:migrate": "npm run db:migrate -w api --",
+    "db:studio": "npm run db:studio -w api --",
+    "serve:website": "npm run dev -w website",
+    "dev:website": "npm run build:shared && npm run serve:website",
+    "build:website": "npm run build:shared && npm run build -w website",
+    "serve:admin": "npm run dev -w admin",
+    "dev:admin": "npm run build:shared && npm run serve:admin",
+    "build:admin": "npm run build:shared && npm run build -w admin",
+    "serve:api": "npm run dev -w api",
+    "dev:api": "npm run build:shared && npm run serve:api",
+    "build:api": "npm run build:shared && npm run build -w api"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "eslint": "^10.0.0",
+    "@eslint/js": "^10.0.0",
+    "angular-eslint": "^21.0.0",
+    "typescript-eslint": "^8.0.0",
+    "prettier": "^3.6.0",
+    "typescript": "~5.9.3"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "^3.22.6"
+    }
+  }
+}

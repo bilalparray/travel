@@ -1,0 +1,718 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AdminRole {
+  OWNER
+  MANAGER
+  AGENT
+
+  @@map("admin_role")
+}
+
+enum PublicationStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+
+  @@map("publication_status")
+}
+
+enum PackageTermKind {
+  INCLUSION
+  EXCLUSION
+
+  @@map("package_term_kind")
+}
+
+enum BookingType {
+  PACKAGE
+  HOTEL
+  CAR
+
+  @@map("booking_type")
+}
+
+enum BookingStatus {
+  PENDING
+  CONTACTED
+  CONFIRMED
+  REJECTED
+  CANCELLED
+  COMPLETED
+
+  @@map("booking_status")
+}
+
+enum BookingSource {
+  WEBSITE
+  WHATSAPP
+  PHONE
+  WALK_IN
+  ADMIN
+
+  @@map("booking_source")
+}
+
+enum InquiryKind {
+  GENERAL
+  CUSTOM_TRIP
+
+  @@map("inquiry_kind")
+}
+
+enum InquiryStatus {
+  NEW
+  CONTACTED
+  CLOSED
+
+  @@map("inquiry_status")
+}
+
+enum PackageCategory {
+  ADVENTURE
+  CULTURAL
+  FAMILY
+  HONEYMOON
+  LEISURE
+  OTHER
+
+  @@map("package_category")
+}
+
+enum PricingType {
+  PER_PERSON
+  PER_GROUP
+
+  @@map("pricing_type")
+}
+
+enum VehicleCategory {
+  HATCHBACK
+  SEDAN
+  SUV
+  VAN
+  MINIBUS
+  BUS
+  OTHER
+
+  @@map("vehicle_category")
+}
+
+enum HotelCategory {
+  HOTEL
+  RESORT
+  HOMESTAY
+  GUEST_HOUSE
+  HOSTEL
+  HOUSEBOAT
+  COTTAGE
+  OTHER
+
+  @@map("hotel_category")
+}
+
+enum HotelMealPlan {
+  ROOM_ONLY
+  BREAKFAST
+  HALF_BOARD
+  FULL_BOARD
+  ALL_INCLUSIVE
+
+  @@map("hotel_meal_plan")
+}
+
+enum CarPricingType {
+  PER_DAY
+  PER_KILOMETRE
+  FIXED_TRIP
+  ON_REQUEST
+
+  @@map("car_pricing_type")
+}
+
+enum CarTransmission {
+  MANUAL
+  AUTOMATIC
+
+  @@map("car_transmission")
+}
+
+enum CarTripType {
+  ONE_WAY
+  ROUND_TRIP
+  LOCAL_SIGHTSEEING
+  MULTI_DAY
+
+  @@map("car_trip_type")
+}
+
+model AdminAccount {
+  id                String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email             String                 @unique @db.VarChar(254)
+  displayName       String                 @map("display_name") @db.VarChar(120)
+  passwordHash      String                 @map("password_hash")
+  role              AdminRole
+  disabledAt        DateTime?              @map("disabled_at") @db.Timestamptz(3)
+  sessions          AdminSession[]
+  createdBookings   Booking[]              @relation("BookingCreator")
+  confirmedBookings Booking[]              @relation("BookingConfirmer")
+  statusChanges     BookingStatusHistory[]
+  settingsEdits     AgencySettings[]
+  auditLogs         AuditLog[]
+  createdAt         DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime               @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("admin_accounts")
+}
+
+model AdminSession {
+  id               String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  adminId          String       @map("admin_id") @db.Uuid
+  admin            AdminAccount @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  refreshTokenHash Bytes        @unique @map("refresh_token_hash")
+  expiresAt        DateTime     @map("expires_at") @db.Timestamptz(3)
+  revokedAt        DateTime?    @map("revoked_at") @db.Timestamptz(3)
+  lastUsedAt       DateTime?    @map("last_used_at") @db.Timestamptz(3)
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([adminId, revokedAt])
+  @@index([expiresAt])
+  @@map("admin_sessions")
+}
+
+model MediaAsset {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  imagekitFileId String           @unique @map("imagekit_file_id") @db.VarChar(255)
+  url            String
+  mimeType       String           @map("mime_type") @db.VarChar(100)
+  width          Int?
+  height         Int?
+  defaultAltText String?          @map("default_alt_text")
+  galleryItems   GalleryItem[]
+  agencySettings AgencySettings[]
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("media_assets")
+}
+
+model Gallery {
+  id             String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name           String              @db.VarChar(150)
+  items          GalleryItem[]
+  destinations   Destination[]
+  packages       TourPackage[]
+  hotels         Hotel[]
+  roomCategories HotelRoomCategory[]
+  cars           Car[]
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("galleries")
+}
+
+model GalleryItem {
+  id              String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  galleryId       String     @map("gallery_id") @db.Uuid
+  gallery         Gallery    @relation(fields: [galleryId], references: [id], onDelete: Cascade)
+  mediaAssetId    String     @map("media_asset_id") @db.Uuid
+  mediaAsset      MediaAsset @relation(fields: [mediaAssetId], references: [id], onDelete: Restrict)
+  position        Int
+  altTextOverride String?    @map("alt_text_override")
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([galleryId, position])
+  @@unique([galleryId, mediaAssetId])
+  @@index([mediaAssetId])
+  @@map("gallery_items")
+}
+
+model AgencySettings {
+  id                             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  singleton                      Boolean       @unique @default(true)
+  name                           String?       @db.VarChar(120)
+  fullName                       String?       @map("full_name") @db.VarChar(200)
+  tagline                        String?       @db.VarChar(250)
+  logoMediaId                    String?       @map("logo_media_id") @db.Uuid
+  logoMedia                      MediaAsset?   @relation(fields: [logoMediaId], references: [id], onDelete: Restrict)
+  logoUrl                        String?       @map("logo_url")
+  faviconUrl                     String?       @map("favicon_url")
+  primaryColor                   String?       @map("primary_color") @db.VarChar(7)
+  secondaryColor                 String?       @map("secondary_color") @db.VarChar(7)
+  email                          String?       @db.VarChar(254)
+  phone                          String?       @db.VarChar(32)
+  whatsapp                       String?       @db.VarChar(32)
+  address                        String?
+  websiteUrl                     String?       @map("website_url")
+  facebookUrl                    String?       @map("facebook_url")
+  instagramUrl                   String?       @map("instagram_url")
+  youtubeUrl                     String?       @map("youtube_url")
+  defaultCurrency                String        @default("INR") @map("default_currency") @db.VarChar(3)
+  defaultTimezone                String        @default("Asia/Kolkata") @map("default_timezone") @db.VarChar(64)
+  inquiryRetentionMonths         Int           @default(12) @map("inquiry_retention_months") @db.SmallInt
+  rejectedBookingRetentionMonths Int           @default(12) @map("rejected_booking_retention_months") @db.SmallInt
+  updatedByAdminId               String?       @map("updated_by_admin_id") @db.Uuid
+  updatedByAdmin                 AdminAccount? @relation(fields: [updatedByAdminId], references: [id], onDelete: Restrict)
+  createdAt                      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                      DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([logoMediaId])
+  @@index([updatedByAdminId])
+  @@map("agency_settings")
+}
+
+model Destination {
+  id            String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug          String                     @unique @db.VarChar(160)
+  name          String                     @db.VarChar(180)
+  countryCode   String                     @map("country_code") @db.VarChar(2)
+  region        String?                    @db.VarChar(120)
+  description   String?
+  status        PublicationStatus          @default(DRAFT)
+  publishedAt   DateTime?                  @map("published_at") @db.Timestamptz(3)
+  galleryId     String?                    @map("gallery_id") @db.Uuid
+  gallery       Gallery?                   @relation(fields: [galleryId], references: [id], onDelete: Restrict)
+  hotels        Hotel[]
+  packages      PackageDestination[]
+  itineraryDays PackageItineraryDay[]
+  tripInquiries CustomTripInquiryDetails[]
+  createdAt     DateTime                   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime                   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([galleryId])
+  @@index([status, countryCode, name])
+  @@map("destinations")
+}
+
+model TourPackage {
+  id                    String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug                  String                  @unique @db.VarChar(160)
+  name                  String                  @db.VarChar(180)
+  category              PackageCategory
+  pricingType           PricingType             @map("pricing_type")
+  summary               String?
+  description           String?
+  startingPrice         Decimal?                @map("starting_price") @db.Decimal(14, 2)
+  discountedPrice       Decimal?                @map("discounted_price") @db.Decimal(14, 2)
+  durationNights        Int                     @map("duration_nights") @db.SmallInt
+  minTravellers         Int?                    @map("min_travellers") @db.SmallInt
+  maxTravellers         Int?                    @map("max_travellers") @db.SmallInt
+  accommodationDetails  String?                 @map("accommodation_details")
+  transportationDetails String?                 @map("transportation_details")
+  mealDetails           String?                 @map("meal_details")
+  importantInformation  String?                 @map("important_information")
+  cancellationPolicy    String?                 @map("cancellation_policy")
+  youtubeUrl            String?                 @map("youtube_url")
+  seoTitle              String?                 @map("seo_title") @db.VarChar(70)
+  seoDescription        String?                 @map("seo_description") @db.VarChar(180)
+  currencyCode          String?                 @map("currency_code") @db.VarChar(3)
+  status                PublicationStatus       @default(DRAFT)
+  publishedAt           DateTime?               @map("published_at") @db.Timestamptz(3)
+  galleryId             String?                 @map("gallery_id") @db.Uuid
+  gallery               Gallery?                @relation(fields: [galleryId], references: [id], onDelete: Restrict)
+  isFeatured            Boolean                 @default(false) @map("is_featured")
+  destinations          PackageDestination[]
+  itinerary             PackageItineraryDay[]
+  terms                 PackageTerm[]
+  bookingDetails        PackageBookingDetails[]
+  createdAt             DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime                @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([galleryId])
+  @@index([status, isFeatured, publishedAt(sort: Desc)])
+  @@map("tour_packages")
+}
+
+model PackageDestination {
+  id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  packageId     String      @map("package_id") @db.Uuid
+  package       TourPackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  destinationId String      @map("destination_id") @db.Uuid
+  destination   Destination @relation(fields: [destinationId], references: [id], onDelete: Restrict)
+  position      Int
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([packageId, destinationId])
+  @@unique([packageId, position])
+  @@index([destinationId, packageId])
+  @@map("package_destinations")
+}
+
+model PackageItineraryDay {
+  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  packageId     String       @map("package_id") @db.Uuid
+  package       TourPackage  @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  dayNumber     Int          @map("day_number")
+  title         String       @db.VarChar(180)
+  description   String
+  destinationId String?      @map("destination_id") @db.Uuid
+  destination   Destination? @relation(fields: [destinationId], references: [id], onDelete: Restrict)
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([packageId, dayNumber])
+  @@index([destinationId])
+  @@map("package_itinerary_days")
+}
+
+model PackageTerm {
+  id          String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  packageId   String          @map("package_id") @db.Uuid
+  package     TourPackage     @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  kind        PackageTermKind
+  position    Int
+  description String
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([packageId, kind, position])
+  @@map("package_terms")
+}
+
+model Hotel {
+  id                 String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  destinationId      String                @map("destination_id") @db.Uuid
+  destination        Destination           @relation(fields: [destinationId], references: [id], onDelete: Restrict)
+  slug               String                @unique @db.VarChar(160)
+  name               String                @db.VarChar(180)
+  category           HotelCategory
+  description        String?
+  address            String?
+  starRating         Int?                  @map("star_rating") @db.SmallInt
+  checkInTime        DateTime?             @map("check_in_time") @db.Time(0)
+  checkOutTime       DateTime?             @map("check_out_time") @db.Time(0)
+  googleMapsUrl      String?               @map("google_maps_url")
+  cancellationPolicy String?               @map("cancellation_policy")
+  youtubeUrl         String?               @map("youtube_url")
+  seoTitle           String?               @map("seo_title") @db.VarChar(70)
+  seoDescription     String?               @map("seo_description") @db.VarChar(180)
+  mealPlans          HotelMealPlan[]       @default([]) @map("meal_plans")
+  status             PublicationStatus     @default(DRAFT)
+  publishedAt        DateTime?             @map("published_at") @db.Timestamptz(3)
+  galleryId          String?               @map("gallery_id") @db.Uuid
+  gallery            Gallery?              @relation(fields: [galleryId], references: [id], onDelete: Restrict)
+  isFeatured         Boolean               @default(false) @map("is_featured")
+  rooms              HotelRoomCategory[]
+  amenities          HotelAmenity[]
+  bookingDetails     HotelBookingDetails[]
+  createdAt          DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([galleryId])
+  @@index([status, isFeatured, publishedAt(sort: Desc)])
+  @@index([destinationId, status])
+  @@map("hotels")
+}
+
+model HotelRoomCategory {
+  id             String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  hotelId        String                @map("hotel_id") @db.Uuid
+  hotel          Hotel                 @relation(fields: [hotelId], references: [id], onDelete: Restrict)
+  slug           String                @db.VarChar(160)
+  name           String                @db.VarChar(180)
+  description    String?
+  maxGuests      Int                   @map("max_guests") @db.SmallInt
+  nightlyPrice   Decimal?              @map("nightly_price") @db.Decimal(14, 2)
+  currencyCode   String?               @map("currency_code") @db.VarChar(3)
+  status         PublicationStatus     @default(DRAFT)
+  publishedAt    DateTime?             @map("published_at") @db.Timestamptz(3)
+  galleryId      String?               @map("gallery_id") @db.Uuid
+  gallery        Gallery?              @relation(fields: [galleryId], references: [id], onDelete: Restrict)
+  bookingDetails HotelBookingDetails[]
+  createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([hotelId, slug])
+  @@unique([hotelId, id])
+  @@index([galleryId])
+  @@index([hotelId, status])
+  @@map("hotel_room_categories")
+}
+
+model Amenity {
+  id        String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code      String         @unique @db.VarChar(80)
+  name      String         @db.VarChar(120)
+  hotels    HotelAmenity[]
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("amenities")
+}
+
+model HotelAmenity {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  hotelId   String   @map("hotel_id") @db.Uuid
+  hotel     Hotel    @relation(fields: [hotelId], references: [id], onDelete: Cascade)
+  amenityId String   @map("amenity_id") @db.Uuid
+  amenity   Amenity  @relation(fields: [amenityId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([hotelId, amenityId])
+  @@index([amenityId, hotelId])
+  @@map("hotel_amenities")
+}
+
+model VehicleCategoryRecord {
+  id          String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code        VehicleCategory   @unique
+  slug        String            @unique @db.VarChar(160)
+  name        String            @db.VarChar(120)
+  description String?
+  status      PublicationStatus @default(DRAFT)
+  publishedAt DateTime?         @map("published_at") @db.Timestamptz(3)
+  cars        Car[]
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([status, name])
+  @@map("vehicle_categories")
+}
+
+model Car {
+  id                 String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  vehicleCategoryId  String                @map("vehicle_category_id") @db.Uuid
+  vehicleCategory    VehicleCategoryRecord @relation(fields: [vehicleCategoryId], references: [id], onDelete: Restrict)
+  slug               String                @unique @db.VarChar(160)
+  name               String                @db.VarChar(180)
+  description        String?
+  seats              Int                   @db.SmallInt
+  manufacturer       String                @db.VarChar(120)
+  model              String                @db.VarChar(120)
+  luggageCapacity    Int                   @map("luggage_capacity") @db.SmallInt
+  hasAc              Boolean               @map("has_ac")
+  transmission       CarTransmission
+  driverIncluded     Boolean               @map("driver_included")
+  startingPrice      Decimal?              @map("starting_price") @db.Decimal(14, 2)
+  pricingType        CarPricingType        @default(ON_REQUEST) @map("pricing_type")
+  includedCharges    String?               @map("included_charges")
+  excludedCharges    String?               @map("excluded_charges")
+  termsAndConditions String?               @map("terms_and_conditions")
+  youtubeUrl         String?               @map("youtube_url")
+  seoTitle           String?               @map("seo_title") @db.VarChar(70)
+  seoDescription     String?               @map("seo_description") @db.VarChar(180)
+  currencyCode       String?               @map("currency_code") @db.VarChar(3)
+  status             PublicationStatus     @default(DRAFT)
+  publishedAt        DateTime?             @map("published_at") @db.Timestamptz(3)
+  galleryId          String?               @map("gallery_id") @db.Uuid
+  gallery            Gallery?              @relation(fields: [galleryId], references: [id], onDelete: Restrict)
+  isFeatured         Boolean               @default(false) @map("is_featured")
+  bookingDetails     CarBookingDetails[]
+  createdAt          DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([galleryId])
+  @@index([status, isFeatured, publishedAt(sort: Desc)])
+  @@index([vehicleCategoryId, status])
+  @@map("cars")
+}
+
+model Customer {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  fullName     String?   @map("full_name") @db.VarChar(180)
+  email        String?   @db.VarChar(254)
+  phone        String?   @db.VarChar(32)
+  archivedAt   DateTime? @map("archived_at") @db.Timestamptz(3)
+  anonymizedAt DateTime? @map("anonymized_at") @db.Timestamptz(3)
+  bookings     Booking[]
+  inquiries    Inquiry[]
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([email])
+  @@index([phone])
+  @@map("customers")
+}
+
+model Inquiry {
+  id                 String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind               InquiryKind
+  status             InquiryStatus             @default(NEW)
+  source             BookingSource
+  customerId         String?                   @map("customer_id") @db.Uuid
+  customer           Customer?                 @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  contactName        String?                   @map("contact_name") @db.VarChar(180)
+  contactEmail       String?                   @map("contact_email") @db.VarChar(254)
+  contactPhone       String?                   @map("contact_phone") @db.VarChar(32)
+  anonymizedAt       DateTime?                 @map("anonymized_at") @db.Timestamptz(3)
+  subject            String?                   @db.VarChar(200)
+  message            String?
+  internalAdminNotes String?                   @map("internal_admin_notes")
+  closedAt           DateTime?                 @map("closed_at") @db.Timestamptz(3)
+  customTrip         CustomTripInquiryDetails?
+  convertedBookings  Booking[]
+  createdAt          DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime                  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([status, createdAt(sort: Desc)])
+  @@index([status, closedAt])
+  @@index([customerId, createdAt(sort: Desc)])
+  @@map("inquiries")
+}
+
+model CustomTripInquiryDetails {
+  id                       String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  inquiryId                String       @unique @map("inquiry_id") @db.Uuid
+  inquiry                  Inquiry      @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
+  preferredDestinationId   String?      @map("preferred_destination_id") @db.Uuid
+  preferredDestination     Destination? @relation(fields: [preferredDestinationId], references: [id], onDelete: Restrict)
+  destinationNotes         String?      @map("destination_notes")
+  accommodationPreference  String?      @map("accommodation_preference")
+  transportationPreference String?      @map("transportation_preference")
+  preferredStartDate       DateTime?    @map("preferred_start_date") @db.Date
+  preferredEndDate         DateTime?    @map("preferred_end_date") @db.Date
+  adultCount               Int?         @map("adult_count") @db.SmallInt
+  childCount               Int          @default(0) @map("child_count") @db.SmallInt
+  budgetMin                Decimal?     @map("budget_min") @db.Decimal(14, 2)
+  budgetMax                Decimal?     @map("budget_max") @db.Decimal(14, 2)
+  currencyCode             String?      @map("currency_code") @db.VarChar(3)
+  createdAt                DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([preferredDestinationId])
+  @@map("custom_trip_inquiry_details")
+}
+
+model Booking {
+  id                 String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reference          String                 @unique @db.VarChar(24)
+  type               BookingType
+  status             BookingStatus          @default(PENDING)
+  source             BookingSource
+  customerId         String?                @map("customer_id") @db.Uuid
+  customer           Customer?              @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  createdByAdminId   String?                @map("created_by_admin_id") @db.Uuid
+  createdByAdmin     AdminAccount?          @relation("BookingCreator", fields: [createdByAdminId], references: [id], onDelete: Restrict)
+  originInquiryId    String?                @map("origin_inquiry_id") @db.Uuid
+  originInquiry      Inquiry?               @relation(fields: [originInquiryId], references: [id], onDelete: SetNull)
+  contactName        String?                @map("contact_name") @db.VarChar(180)
+  contactEmail       String?                @map("contact_email") @db.VarChar(254)
+  contactPhone       String?                @map("contact_phone") @db.VarChar(32)
+  anonymizedAt       DateTime?              @map("anonymized_at") @db.Timestamptz(3)
+  requestNotes       String?                @map("request_notes")
+  internalAdminNotes String?                @map("internal_admin_notes")
+  estimatedAmount    Decimal?               @map("estimated_amount") @db.Decimal(14, 2)
+  agreedAmount       Decimal?               @map("agreed_amount") @db.Decimal(14, 2)
+  currencyCode       String?                @map("currency_code") @db.VarChar(3)
+  confirmedAt        DateTime?              @map("confirmed_at") @db.Timestamptz(3)
+  confirmedById      String?                @map("confirmed_by_id") @db.Uuid
+  confirmedBy        AdminAccount?          @relation("BookingConfirmer", fields: [confirmedById], references: [id], onDelete: Restrict)
+  confirmedDetails   Json?                  @map("confirmed_details") @db.JsonB
+  packageDetails     PackageBookingDetails?
+  hotelDetails       HotelBookingDetails?
+  carDetails         CarBookingDetails?
+  statusHistory      BookingStatusHistory[]
+  createdAt          DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime               @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([status, createdAt(sort: Desc)])
+  @@index([type, createdAt(sort: Desc)])
+  @@index([customerId, createdAt(sort: Desc)])
+  @@index([createdByAdminId])
+  @@index([confirmedById])
+  @@index([originInquiryId])
+  @@map("bookings")
+}
+
+model PackageBookingDetails {
+  id                String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bookingId         String      @unique @map("booking_id") @db.Uuid
+  booking           Booking     @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  packageId         String      @map("package_id") @db.Uuid
+  package           TourPackage @relation(fields: [packageId], references: [id], onDelete: Restrict)
+  departureDate     DateTime    @map("departure_date") @db.Date
+  adultCount        Int         @map("adult_count") @db.SmallInt
+  childCount        Int         @default(0) @map("child_count") @db.SmallInt
+  catalogueSnapshot Json        @map("catalogue_snapshot") @db.JsonB
+  createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([packageId, departureDate])
+  @@map("package_booking_details")
+}
+
+model HotelBookingDetails {
+  id                String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bookingId         String             @unique @map("booking_id") @db.Uuid
+  booking           Booking            @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  hotelId           String             @map("hotel_id") @db.Uuid
+  hotel             Hotel              @relation(fields: [hotelId], references: [id], onDelete: Restrict)
+  roomCategoryId    String?            @map("room_category_id") @db.Uuid
+  roomCategory      HotelRoomCategory? @relation(fields: [hotelId, roomCategoryId], references: [hotelId, id], onDelete: Restrict)
+  checkInDate       DateTime           @map("check_in_date") @db.Date
+  checkOutDate      DateTime           @map("check_out_date") @db.Date
+  roomCount         Int                @map("room_count") @db.SmallInt
+  adultCount        Int                @map("adult_count") @db.SmallInt
+  childCount        Int                @default(0) @map("child_count") @db.SmallInt
+  catalogueSnapshot Json               @map("catalogue_snapshot") @db.JsonB
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([hotelId, checkInDate])
+  @@index([hotelId, roomCategoryId])
+  @@map("hotel_booking_details")
+}
+
+model CarBookingDetails {
+  id                String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bookingId         String      @unique @map("booking_id") @db.Uuid
+  booking           Booking     @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  carId             String      @map("car_id") @db.Uuid
+  car               Car         @relation(fields: [carId], references: [id], onDelete: Restrict)
+  tripType          CarTripType @map("trip_type")
+  pickupAt          DateTime    @map("pickup_at") @db.Timestamptz(3)
+  returnAt          DateTime?   @map("return_at") @db.Timestamptz(3)
+  travelTimezone    String      @map("travel_timezone") @db.VarChar(64)
+  pickupLocation    String?     @map("pickup_location")
+  dropoffLocation   String?     @map("dropoff_location")
+  passengerCount    Int         @map("passenger_count") @db.SmallInt
+  catalogueSnapshot Json        @map("catalogue_snapshot") @db.JsonB
+  createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([carId, pickupAt])
+  @@map("car_booking_details")
+}
+
+model BookingStatusHistory {
+  id               String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bookingId        String         @map("booking_id") @db.Uuid
+  booking          Booking        @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  sequence         Int
+  fromStatus       BookingStatus? @map("from_status")
+  toStatus         BookingStatus  @map("to_status")
+  changedByAdminId String?        @map("changed_by_admin_id") @db.Uuid
+  changedByAdmin   AdminAccount?  @relation(fields: [changedByAdminId], references: [id], onDelete: Restrict)
+  reason           String?        @db.VarChar(500)
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([bookingId, sequence])
+  @@index([changedByAdminId])
+  @@index([toStatus, createdAt])
+  @@map("booking_status_history")
+}
+
+model AuditLog {
+  id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actorAdminId String?       @map("actor_admin_id") @db.Uuid
+  actorAdmin   AdminAccount? @relation(fields: [actorAdminId], references: [id], onDelete: Restrict)
+  action       String        @db.VarChar(80)
+  entityType   String        @map("entity_type") @db.VarChar(80)
+  entityId     String        @map("entity_id") @db.Uuid
+  requestId    String?       @map("request_id") @db.Uuid
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([entityType, entityId, createdAt(sort: Desc)])
+  @@index([actorAdminId, createdAt(sort: Desc)])
+  @@index([requestId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}

@@ -1,0 +1,15 @@
+export const BRAND_CONFIG = {
+  name: 'TukTuk',
+  fullName: 'TukTuk Tours & Travels',
+  tagline: 'Explore More, Travel Better',
+  logoUrl: '/images/logo.svg',
+  faviconUrl: '/favicon.ico',
+  primaryColor: '#0D9488',
+  secondaryColor: '#F59E0B',
+  email: '',
+  phone: '',
+  whatsapp: '',
+  address: '',
+  websiteUrl: '',
+  socialLinks: { facebook: '', instagram: '', youtube: '' },
+};
