@@ -55,6 +55,7 @@ before(async () => {
       'Use a local test server',
     );
     assert.ok(url.pathname.startsWith('/tuktuk_test_'), 'Use a disposable tuktuk_test_* database');
+    assert.equal(url.search, '', 'Use a local connection string without overrides');
     const { Client } = await import('pg');
     connection = new Client({ connectionString: databaseUrl });
     await connection.connect();
@@ -90,6 +91,109 @@ after(async () => {
   if (databaseUrl) await connection?.end();
   else await connection?.close();
 });
+
+test(
+  'concurrent destination inserts with the same slug produce exactly one row',
+  {
+    skip: !databaseUrl,
+  },
+  async () => {
+    const { Client } = await import('pg');
+    const other = new Client({ connectionString: databaseUrl });
+    await other.connect();
+    try {
+      const sql =
+        "INSERT INTO destinations (slug, name, country_code) VALUES ('concurrent-slug', 'Fixture', 'IN')";
+      const results = await Promise.allSettled([execute(sql), other.query(sql)]);
+      assert.equal(results.filter((result) => result.status === 'fulfilled').length, 1);
+      const failed = results.find((result) => result.status === 'rejected');
+      assert.equal(failed.reason.code, '23505');
+    } finally {
+      await execute("DELETE FROM destinations WHERE slug = 'concurrent-slug'");
+      await other.end();
+    }
+  },
+);
+
+test(
+  'serializable destination archival conflicts with a dependent publisher that checks destination readiness',
+  {
+    skip: !databaseUrl,
+  },
+  async () => {
+    const { Client } = await import('pg');
+    const publisher = new Client({ connectionString: databaseUrl });
+    await publisher.connect();
+    const raceDestination = uuid(92);
+    const raceHotel = uuid(93);
+    try {
+      await execute(`INSERT INTO destinations (id, slug, name, country_code, status, published_at)
+      VALUES (${raceDestination}, 'race-destination', 'Race Destination', 'IN', 'PUBLISHED', now());
+      INSERT INTO hotels (id, destination_id, slug, name, category)
+      VALUES (${raceHotel}, ${raceDestination}, 'race-hotel', 'Race Hotel', 'HOTEL')`);
+      await execute('BEGIN ISOLATION LEVEL SERIALIZABLE');
+      await publisher.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
+      const [dependency] = await execute(`SELECT EXISTS(SELECT FROM hotels
+      WHERE destination_id = ${raceDestination} AND status = 'PUBLISHED') AS published`);
+      assert.equal(dependency.published, false);
+      const { rows } = await publisher.query(
+        `SELECT status FROM destinations WHERE id = ${raceDestination}`,
+      );
+      assert.equal(rows[0].status, 'PUBLISHED');
+      await publisher.query(
+        `UPDATE hotels SET status = 'PUBLISHED', published_at = now() WHERE id = ${raceHotel}`,
+      );
+      await publisher.query('COMMIT');
+      await assert.rejects(
+        execute(`UPDATE destinations SET status = 'ARCHIVED' WHERE id = ${raceDestination}`),
+        (error) => error.code === '40001',
+      );
+      await execute('ROLLBACK');
+      const [result] = await execute(
+        `SELECT status FROM destinations WHERE id = ${raceDestination}`,
+      );
+      assert.equal(result.status, 'PUBLISHED');
+    } finally {
+      await execute('ROLLBACK');
+      await publisher.end();
+    }
+  },
+);
+
+test(
+  'gallery attachment and metadata deletion serialize through the media foreign key',
+  {
+    skip: !databaseUrl,
+  },
+  async () => {
+    const { Client } = await import('pg');
+    const other = new Client({ connectionString: databaseUrl });
+    await other.connect();
+    const asset = uuid(90);
+    const gallery = uuid(91);
+    try {
+      await execute(`INSERT INTO media_assets (id, imagekit_file_id, url, mime_type)
+      VALUES (${asset}, 'concurrency-fixture', 'https://ik.imagekit.io/test/fixture.png', 'image/png');
+      INSERT INTO galleries (id, name) VALUES (${gallery}, 'Concurrency fixture')`);
+      await execute('BEGIN');
+      await execute(
+        `INSERT INTO gallery_items (gallery_id, media_asset_id, position) VALUES (${gallery}, ${asset}, 0)`,
+      );
+      const deletion = assert.rejects(
+        other.query(`DELETE FROM media_assets WHERE id = ${asset}`),
+        (error) => error.code === '23503',
+      );
+      await execute('COMMIT');
+      await deletion;
+    } finally {
+      await execute('ROLLBACK');
+      await execute(
+        `DELETE FROM galleries WHERE id = ${gallery}; DELETE FROM media_assets WHERE id = ${asset}`,
+      );
+      await other.end();
+    }
+  },
+);
 
 // Successful cases force deferred checks before rolling back to keep fixtures independent.
 function valid(name, sql, verify) {

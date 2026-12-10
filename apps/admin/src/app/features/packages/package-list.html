@@ -1,0 +1,133 @@
+<app-page-header title="Packages">
+  @if (admin()?.role === 'OWNER') {
+    <a class="admin-action" routerLink="new" queryParamsHandling="preserve">Add package</a>
+  }
+</app-page-header>
+<section class="admin-panel package-panel" aria-label="Package catalogue">
+  <div class="package-fields">
+    <label>Search packages <input type="search" maxlength="180" [formControl]="search" /></label>
+    <label
+      >Publication status
+      <select #status (change)="filter({ status: status.value || null })">
+        <option value="" [selected]="!query().status">All statuses</option>
+        @for (value of statuses; track value) {
+          <option [value]="value" [selected]="query().status === value">
+            {{ displayStatus[value][0] }}
+          </option>
+        }
+      </select>
+    </label>
+  </div>
+  <details>
+    <summary>Filter by destination</summary>
+    <app-destination-picker
+      (picked)="destinationName.set($event.name); filter({ destinationId: $event.id })"
+    />
+  </details>
+  @if (query().destinationId) {
+    <div class="package-actions">
+      <span>{{ destinationName() || 'Destination filter applied' }}</span>
+      <button
+        class="admin-action"
+        type="button"
+        (click)="destinationName.set(''); filter({ destinationId: null })"
+      >
+        Clear destination
+      </button>
+    </div>
+  }
+  @let state = result();
+  @switch (state.kind) {
+    @case ('loading') {
+      <app-loading-state mode="table" label="Loading packages" />
+    }
+    @case ('error') {
+      <app-error-state [message]="state.message" [canRetry]="true" (retry)="reload.next()" />
+    }
+    @case ('ready') {
+      @if (state.page.items.length) {
+        <div class="package-table">
+          <p-table
+            [value]="state.page.items"
+            [tableStyle]="{ 'min-width': '45rem' }"
+            [pt]="{
+              tableContainer: { tabindex: 0, role: 'region', 'aria-label': 'Packages table' },
+            }"
+          >
+            <ng-template #header>
+              <tr>
+                <th scope="col" [attr.aria-sort]="ariaSort('name')">
+                  <button class="package-sort" type="button" (click)="sort('name')">Package</button>
+                </th>
+                <th scope="col" [attr.aria-sort]="ariaSort('durationNights')">
+                  <button class="package-sort" type="button" (click)="sort('durationNights')">
+                    Duration
+                  </button>
+                </th>
+                <th scope="col" [attr.aria-sort]="ariaSort('startingPrice')">
+                  <button class="package-sort" type="button" (click)="sort('startingPrice')">
+                    Starting price
+                  </button>
+                </th>
+                <th scope="col" [attr.aria-sort]="ariaSort('status')">
+                  <button class="package-sort" type="button" (click)="sort('status')">
+                    Status
+                  </button>
+                </th>
+                <th scope="col">Actions</th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-row>
+              <tr>
+                <td>
+                  <div class="package-summary">
+                    @if (row.cover; as cover) {
+                      <app-media-preview [asset]="cover.asset" [alt]="cover.altTextOverride" />
+                    }
+                    <div>
+                      <strong>{{ row.name }}</strong><small>{{ row.category | lowercase }}</small>
+                    </div>
+                  </div>
+                </td>
+                <td>{{ durationLabel(row.durationNights) }}</td>
+                <td>{{ priceLabel(row) }}</td>
+                <td><app-status-badge [status]="row.status" /></td>
+                <td>
+                  <div class="package-actions">
+                    <a class="admin-action" [routerLink]="[row.id]" queryParamsHandling="preserve"
+                      >View</a
+                    >
+                    @if (admin()?.role === 'OWNER') {
+                      <a
+                        class="admin-action"
+                        [routerLink]="[row.id, 'edit']"
+                        queryParamsHandling="preserve"
+                        >Edit</a
+                      >
+                      <app-package-status-actions [item]="row" (changed)="reload.next()" />
+                    }
+                  </div>
+                </td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </div>
+      } @else {
+        <app-empty-state
+          title="No packages found"
+          description="Add a package or change the search filters."
+        />
+      }
+      @if (state.page.total > 0) {
+        <p-paginator
+          [first]="(state.page.page - 1) * state.page.pageSize"
+          [rows]="state.page.pageSize"
+          [totalRecords]="state.page.total"
+          [pageLinkSize]="3"
+          [rowsPerPageOptions]="[20, 50, 100]"
+          (onPageChange)="paginate($event)"
+        />
+      }
+    }
+  }
+</section>

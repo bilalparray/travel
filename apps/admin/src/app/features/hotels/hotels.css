@@ -1,0 +1,98 @@
+.hotel-panel {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.hotel-table,
+.hotel-panel fieldset {
+  min-width: 0;
+}
+.hotel-fields {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.hotel-wide {
+  grid-column: 1 / -1;
+}
+.hotel-fields label,
+.hotel-filter label {
+  display: grid;
+  gap: 0.35rem;
+  align-content: start;
+  min-width: 0;
+}
+.hotel-fields input:not([type='checkbox']),
+.hotel-fields select,
+.hotel-fields textarea,
+.hotel-filter input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--admin-border);
+  border-radius: 0.5rem;
+  background: var(--admin-surface);
+  color: inherit;
+  padding: 0.65rem;
+}
+.hotel-actions,
+.hotel-name {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.hotel-name app-media-preview {
+  width: 3.5rem;
+  flex: none;
+}
+.hotel-table th button {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+.hotel-fields dt {
+  font-weight: 600;
+}
+.hotel-fields dd {
+  margin: 0.2rem 0 0.75rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.hotel-panel p {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.hotel-error {
+  color: var(--p-form-field-invalid-placeholder-color);
+}
+.hotel-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+  gap: 1rem;
+}
+.hotel-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-block: 0.75rem;
+}
+.hotel-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.room-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 0.75rem;
+}
+.room-cards article {
+  padding: 0.75rem;
+  border: 1px solid var(--admin-border);
+  border-radius: 0.5rem;
+}
+@media (min-width: 640px) {
+  .hotel-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

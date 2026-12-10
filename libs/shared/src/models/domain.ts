@@ -20,6 +20,7 @@ export type UtcTimestamp = string;
 export type CalendarDate = string;
 /** A base-10 decimal string to preserve PostgreSQL precision over JSON. */
 export type DecimalAmount = string;
+export const CATALOGUE_PRICE_PATTERN = /^\d{1,12}(?:\.\d{1,2})?$/;
 
 export interface Money {
   amount: DecimalAmount;

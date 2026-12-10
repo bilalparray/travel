@@ -31,6 +31,12 @@ export const PublicationStatus = {
 } as const;
 export type PublicationStatus = (typeof PublicationStatus)[keyof typeof PublicationStatus];
 
+export const CATALOGUE_TRANSITIONS: Record<PublicationStatus, readonly PublicationStatus[]> = {
+  DRAFT: [PublicationStatus.PUBLISHED, PublicationStatus.ARCHIVED],
+  PUBLISHED: [PublicationStatus.DRAFT, PublicationStatus.ARCHIVED],
+  ARCHIVED: [PublicationStatus.PUBLISHED],
+};
+
 export const PackageCategory = {
   ADVENTURE: 'ADVENTURE',
   CULTURAL: 'CULTURAL',

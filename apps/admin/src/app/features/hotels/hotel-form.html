@@ -1,0 +1,203 @@
+<app-page-header [title]="id ? 'Edit hotel' : 'Add hotel'" />
+@if (loading()) {
+  <app-loading-state label="Loading hotel" />
+} @else if (loadError()) {
+  <app-error-state [message]="loadError()" [canRetry]="true" (retry)="load()" />
+} @else {
+  <form class="admin-panel hotel-panel" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <fieldset [disabled]="saving()">
+      <p-tabs [value]="tab()" (valueChange)="tab.set($event ?? 'basic')" [scrollable]="true">
+        <p-tablist>
+          <p-tab value="basic"
+            >Basic details
+            @if (invalid('basic')) {
+              <span class="hotel-error"> • Review</span>
+            }
+          </p-tab>
+          <p-tab value="location"
+            >Location
+            @if (invalid('location')) {
+              <span class="hotel-error"> • Review</span>
+            }
+          </p-tab>
+          <p-tab value="amenities">Amenities</p-tab>
+          <p-tab value="rooms">Rooms</p-tab>
+          <p-tab value="gallery">Gallery</p-tab>
+          <p-tab value="policies"
+            >Policies
+            @if (invalid('policies')) {
+              <span class="hotel-error"> • Review</span>
+            }
+          </p-tab>
+          <p-tab value="seo"
+            >SEO and links
+            @if (invalid('seo')) {
+              <span class="hotel-error"> • Review</span>
+            }
+          </p-tab>
+        </p-tablist>
+        <p-tabpanels>
+          <p-tabpanel value="basic">
+            <div class="hotel-fields">
+              <label
+                >Hotel name (required)
+                <input
+                  formControlName="name"
+                  maxlength="180"
+                  required
+                  [attr.aria-invalid]="submitted() && form.controls.name.invalid"
+                />
+                @if (submitted() && form.controls.name.invalid) {
+                  <small class="hotel-error">Enter a hotel name.</small>
+                }
+              </label>
+              <label
+                >Slug (required)
+                <input
+                  formControlName="slug"
+                  maxlength="160"
+                  required
+                  [attr.aria-invalid]="submitted() && form.controls.slug.invalid"
+                />
+                @if (submitted() && form.controls.slug.invalid) {
+                  <small class="hotel-error">Use lowercase letters, numbers and hyphens.</small>
+                }
+                @if (row()?.publishedAt) {
+                  <small>The slug is fixed after first publication.</small>
+                }
+              </label>
+              <label
+                >Classification
+                <select formControlName="category">
+                  @for (category of categories; track category) {
+                    <option [value]="category">{{ label(category) }}</option>
+                  }
+                </select></label
+              >
+              <label
+                >Star rating
+                <input type="number" min="1" max="5" step="1" formControlName="starRating" />
+                @if (submitted() && form.controls.starRating.invalid) {
+                  <small class="hotel-error">Enter a whole number between 1 and 5.</small>
+                }
+              </label>
+              <label class="hotel-wide"
+                >Description
+                <textarea formControlName="description" maxlength="8000" rows="4"></textarea>
+              </label>
+            </div>
+            <label><input type="checkbox" formControlName="isFeatured" /> Featured hotel</label>
+            <h3>Meal plans</h3>
+            <div class="hotel-options">
+              @for (plan of mealPlans; track plan) {
+                <label
+                  ><input
+                    type="checkbox"
+                    [checked]="form.controls.mealPlans.value.includes(plan)"
+                    (change)="toggleMeal(plan)"
+                  />
+                  {{ label(plan) }}</label
+                >
+              }
+            </div>
+          </p-tabpanel>
+          <p-tabpanel value="location">
+            <h3>Destination (required)</h3>
+            @if (destination(); as place) {
+              <p class="hotel-actions">
+                <strong>{{ place.name }}</strong
+                ><app-status-badge [status]="place.status" />
+              </p>
+            }
+            @if (submitted() && !destination()) {
+              <p class="hotel-error">Choose a destination.</p>
+            }
+            <app-destination-picker label="Search hotel destinations" (picked)="pick($event)" />
+            <div class="hotel-fields">
+              <label class="hotel-wide"
+                >Address <textarea formControlName="address" maxlength="8000" rows="2"></textarea>
+              </label>
+              <label class="hotel-wide"
+                >Google Maps URL <input type="url" formControlName="googleMapsUrl" maxlength="2048"
+              /></label>
+              <label
+                >Check-in time (local) <input type="time" step="1" formControlName="checkInTime"
+              /></label>
+              <label
+                >Check-out time (local) <input type="time" step="1" formControlName="checkOutTime"
+              /></label>
+            </div>
+            @if (invalid('location') && destination()) {
+              <p class="hotel-error">Use valid local times and an HTTPS link.</p>
+            }
+          </p-tabpanel>
+          <p-tabpanel value="amenities"
+            ><app-amenity-picker [selected]="amenities()" (changed)="selectAmenities($event)"
+          /></p-tabpanel>
+          <p-tabpanel value="rooms">
+            @if (id) {
+              <p>
+                Room categories are saved separately. Save hotel changes before moving to a room.
+              </p>
+              <div class="hotel-actions">
+                <a class="admin-action" [routerLink]="['/hotels', id]" fragment="rooms"
+                  >View room categories</a
+                >
+                <a class="admin-action" [routerLink]="['/hotels', id, 'rooms', 'new']"
+                  >Add room category</a
+                >
+              </div>
+            } @else {
+              <p>Save the hotel draft before adding room categories.</p>
+            }
+          </p-tabpanel>
+          <p-tabpanel value="gallery">
+            <app-gallery-editor
+              subject="hotel"
+              [gallery]="row()?.gallery ?? null"
+              (changed)="galleryChange.set($event)"
+              (uploading)="uploading.set($event)"
+            />
+          </p-tabpanel>
+          <p-tabpanel value="policies">
+            <div class="hotel-fields">
+              <label class="hotel-wide"
+                >Cancellation policy
+                <textarea formControlName="cancellationPolicy" maxlength="8000" rows="5"></textarea>
+              </label>
+            </div>
+          </p-tabpanel>
+          <p-tabpanel value="seo">
+            <div class="hotel-fields">
+              <label>SEO title <input formControlName="seoTitle" maxlength="70" /></label>
+              <label
+                >YouTube URL <input type="url" formControlName="youtubeUrl" maxlength="2048"
+              /></label>
+              <label class="hotel-wide"
+                >SEO description
+                <textarea formControlName="seoDescription" maxlength="180" rows="3"></textarea>
+              </label>
+            </div>
+            @if (invalid('seo')) {
+              <p class="hotel-error">Check the field lengths and use an HTTPS link.</p>
+            }
+          </p-tabpanel>
+        </p-tabpanels>
+      </p-tabs>
+    </fieldset>
+    @if (error()) {
+      <p role="alert">{{ error() }}</p>
+    }
+    <div class="hotel-actions">
+      <button type="submit" class="admin-action" [disabled]="saving() || uploading()">
+        {{ saving() ? 'Saving…' : id && row()?.status !== 'DRAFT' ? 'Save hotel' : 'Save draft' }}
+      </button>
+      <a
+        class="admin-action"
+        [routerLink]="id ? ['/hotels', id] : ['/hotels']"
+        queryParamsHandling="preserve"
+        >Cancel</a
+      >
+    </div>
+  </form>
+}

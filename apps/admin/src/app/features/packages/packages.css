@@ -1,0 +1,95 @@
+.package-panel {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.package-table,
+.package-panel fieldset {
+  min-width: 0;
+}
+.package-fields {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.package-wide {
+  grid-column: 1 / -1;
+}
+.package-fields label,
+:host > label {
+  display: grid;
+  gap: 0.35rem;
+  align-content: start;
+}
+.package-fields input:not([type='checkbox']),
+.package-fields select,
+.package-fields textarea,
+:host > label input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--admin-border);
+  border-radius: 0.5rem;
+  background: var(--admin-surface);
+  color: inherit;
+  padding: 0.65rem;
+}
+.package-actions,
+.package-summary,
+.package-picker li {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.package-summary app-media-preview {
+  width: 3.5rem;
+  flex: none;
+}
+.package-summary small {
+  display: block;
+  color: var(--admin-muted);
+  text-transform: capitalize;
+}
+.package-sort {
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.package-picker,
+.package-days {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.package-days > li {
+  padding: 0.75rem;
+  border: 1px solid var(--admin-border);
+  border-radius: 0.5rem;
+  min-width: 0;
+}
+.package-error {
+  color: var(--p-form-field-invalid-placeholder-color);
+}
+.package-fields dt {
+  font-weight: 600;
+}
+.package-fields dd {
+  margin: 0.2rem 0 0.75rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.package-panel p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.package-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+  gap: 1rem;
+}
+@media (min-width: 640px) {
+  .package-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

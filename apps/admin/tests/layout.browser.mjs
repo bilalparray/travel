@@ -3,6 +3,10 @@ import { createServer } from 'node:http';
 import { mkdir, readFile } from 'node:fs/promises';
 import { resolve, extname } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { verifyDestinations } from './destinations.browser.mjs';
+import { verifyMedia } from './media.browser.mjs';
+import { verifyPackages } from './packages.browser.mjs';
+import { verifyHotels } from './hotels.browser.mjs';
 
 const { chromium } = await import(
   process.env.ADMIN_PLAYWRIGHT
@@ -121,7 +125,7 @@ try {
   const screenshot = (name, fullPage = true) =>
     page.screenshot({ path: resolve(screenshots, name + '.png'), fullPage });
 
-  for (const path of ['/dashboard', '/packages', '/unknown']) {
+  for (const path of ['/dashboard', '/destinations', '/packages', '/unknown']) {
     await page.goto(base + path);
     await page.waitForURL('**/login');
     await heading('Administrator sign-in').waitFor();
@@ -138,12 +142,13 @@ try {
   await page.reload();
   await heading('Dashboard').waitFor();
 
+  await verifyDestinations(page, base);
+  await verifyMedia(page, base);
+  await verifyPackages(page, base);
+  await verifyHotels(page, base);
+
   for (const [path, label] of Object.entries({
-    destinations: 'Destinations',
-    packages: 'Packages',
-    hotels: 'Hotels',
     cars: 'Cars',
-    media: 'Media',
     bookings: 'Bookings',
     inquiries: 'Inquiries',
     customers: 'Customers',

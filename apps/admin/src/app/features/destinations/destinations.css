@@ -1,0 +1,76 @@
+.destination-panel {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+.destination-fields {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.destination-fields label {
+  display: grid;
+  gap: 0.375rem;
+  align-content: start;
+  font-weight: 600;
+  min-width: 0;
+}
+.destination-fields input,
+.destination-fields select,
+.destination-fields textarea {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--admin-border);
+  border-radius: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  color: inherit;
+  background: var(--admin-surface);
+  font-weight: 400;
+}
+.destination-fields input[aria-invalid='true'],
+.destination-fields textarea[aria-invalid='true'] {
+  border-color: var(--p-red-500);
+}
+.destination-fields [role='alert'] {
+  color: var(--p-form-field-invalid-placeholder-color);
+}
+.destination-table {
+  min-width: 0;
+}
+.destination-table td:first-child {
+  overflow-wrap: anywhere;
+  max-width: 15rem;
+}
+.destination-table small {
+  display: block;
+  color: var(--admin-muted);
+}
+.destination-sort {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  cursor: pointer;
+}
+.destination-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.destination-details dt {
+  font-weight: 600;
+}
+.destination-details dd {
+  margin: 0.25rem 0 0;
+  overflow-wrap: anywhere;
+}
+.destination-description {
+  white-space: pre-wrap;
+}
+.destination-wide {
+  grid-column: 1 / -1;
+}
+@media (min-width: 640px) {
+  .destination-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

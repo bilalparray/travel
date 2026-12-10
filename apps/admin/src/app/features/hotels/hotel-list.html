@@ -1,0 +1,138 @@
+<app-page-header title="Hotels">
+  @if (admin()?.role === 'OWNER') {
+    <a class="admin-action" routerLink="new" queryParamsHandling="preserve">Add hotel</a>
+  }
+</app-page-header>
+<section class="admin-panel hotel-panel" aria-label="Hotel catalogue">
+  <div class="hotel-fields">
+    <label>Search hotels <input type="search" maxlength="180" [formControl]="search" /></label>
+    <label
+      >Publication status
+      <select #status (change)="filter({ status: status.value || null })">
+        <option value="" [selected]="!query().status">All statuses</option>
+        @for (s of statuses; track s) {
+          <option [value]="s" [selected]="query().status === s">{{ statusName[s][0] }}</option>
+        }
+      </select></label
+    >
+    <label
+      >Classification
+      <select #category (change)="filter({ category: category.value || null })">
+        <option value="" [selected]="!query().category">All classifications</option>
+        @for (c of categories; track c) {
+          <option [value]="c" [selected]="query().category === c">{{ label(c) }}</option>
+        }
+      </select></label
+    >
+  </div>
+  <details #destinationFilter (toggle)="choosingDestination.set(destinationFilter.open)">
+    <summary>Filter by destination</summary>
+    @if (choosingDestination()) {
+      <app-destination-picker
+        (picked)="destination.set($event); filter({ destinationId: $event.id })"
+      />
+    }
+  </details>
+  @if (query().destinationId) {
+    <div class="hotel-actions">
+      <span>{{
+        destination()?.id === query().destinationId
+          ? destination()?.name
+          : 'Destination filter applied'
+      }}</span>
+      <button
+        type="button"
+        class="admin-action"
+        (click)="destination.set(null); filter({ destinationId: null })"
+      >
+        Clear destination
+      </button>
+    </div>
+  }
+  @let view = result();
+  @switch (view.kind) {
+    @case ('loading') {
+      <app-loading-state mode="table" label="Loading hotels" />
+    }
+    @case ('error') {
+      <app-error-state [message]="view.message" [canRetry]="true" (retry)="reload.next()" />
+    }
+    @case ('ready') {
+      @if (view.page.items.length) {
+        <div class="hotel-table">
+          <p-table
+            [value]="view.page.items"
+            [tableStyle]="{ 'min-width': '52rem' }"
+            [pt]="{ tableContainer: { tabindex: 0, role: 'region', 'aria-label': 'Hotels table' } }"
+          >
+            <ng-template #header>
+              <tr>
+                <th scope="col" [attr.aria-sort]="ariaSort('name')">
+                  <button type="button" (click)="sort('name')">Hotel</button>
+                </th>
+                <th scope="col">Destination</th>
+                <th scope="col" [attr.aria-sort]="ariaSort('category')">
+                  <button type="button" (click)="sort('category')">Classification</button>
+                </th>
+                <th scope="col">Room categories</th>
+                <th scope="col">Starting price</th>
+                <th scope="col" [attr.aria-sort]="ariaSort('status')">
+                  <button type="button" (click)="sort('status')">Status</button>
+                </th>
+                <th scope="col">Actions</th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-row>
+              <tr>
+                <td>
+                  <div class="hotel-name">
+                    @if (row.cover; as cover) {
+                      <app-media-preview [asset]="cover.asset" [alt]="cover.altTextOverride" />
+                    }
+                    <strong>{{ row.name }}</strong>
+                  </div>
+                </td>
+                <td>{{ row.destination.name }}</td>
+                <td>{{ label(row.category) }}</td>
+                <td>{{ row.roomCount }}</td>
+                <td>{{ price(row.startingNightlyPrices) }}</td>
+                <td><app-status-badge [status]="row.status" /></td>
+                <td>
+                  <div class="hotel-actions">
+                    <a class="admin-action" [routerLink]="[row.id]" queryParamsHandling="preserve"
+                      >View</a
+                    >
+                    @if (admin()?.role === 'OWNER') {
+                      <a
+                        class="admin-action"
+                        [routerLink]="[row.id, 'edit']"
+                        queryParamsHandling="preserve"
+                        >Edit</a
+                      >
+                      <app-hotel-status-actions [item]="row" (changed)="reload.next()" />
+                    }
+                  </div>
+                </td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </div>
+      } @else {
+        <app-empty-state
+          title="No hotels found"
+          description="Add a hotel or change the search filters."
+        />
+      }
+      @if (view.page.total > 0) {
+        <p-paginator
+          [first]="(view.page.page - 1) * view.page.pageSize"
+          [rows]="view.page.pageSize"
+          [totalRecords]="view.page.total"
+          [pageLinkSize]="3"
+          [rowsPerPageOptions]="[20, 50, 100]"
+          (onPageChange)="paginate($event)"
+        />
+      }
+    }
+  }
+</section>

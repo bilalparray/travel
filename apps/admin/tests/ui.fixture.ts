@@ -4,7 +4,7 @@ import { ConfirmationService, MessageService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { ToastModule } from 'primeng/toast';
-import { adminPreset } from '../src/app/core/config/admin-theme';
+import { adminPreset } from '../src/app/core/config/admin-preset';
 import { AdminConfirmation, AdminNotifications } from '../src/app/shared/ui/admin-feedback';
 import { EmptyState, ErrorState, LoadingState, PageHeader } from '../src/app/shared/ui/states';
 import { StatusBadge } from '../src/app/shared/ui/status-badge';

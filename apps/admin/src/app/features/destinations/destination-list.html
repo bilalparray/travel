@@ -1,0 +1,123 @@
+<app-page-header title="Destinations">
+  @if (admin()?.role === 'OWNER') {
+    <a class="admin-action" routerLink="new" queryParamsHandling="preserve">Add destination</a>
+  }
+</app-page-header>
+
+<section class="admin-panel destination-panel" aria-label="Destination catalogue">
+  <div class="destination-fields">
+    <label for="destination-search"
+      >Search
+      <input id="destination-search" type="search" maxlength="180" [formControl]="search" />
+    </label>
+    <label for="destination-filter"
+      >Publication status
+      <select #statusFilter id="destination-filter" (change)="filter(statusFilter.value)">
+        <option value="" [selected]="!query().status">All statuses</option>
+        @for (status of statuses; track status) {
+          <option [value]="status" [selected]="query().status === status">
+            {{ statusPresentation[status][0] }}
+          </option>
+        }
+      </select>
+    </label>
+  </div>
+
+  @let state = result();
+  @if (state.kind === 'loading') {
+    <app-loading-state mode="table" label="Loading destinations" />
+  } @else if (state.kind === 'error') {
+    <app-error-state [message]="state.message" [canRetry]="true" (retry)="reload.next()" />
+  } @else {
+    @if (state.data.items.length === 0) {
+      <app-empty-state
+        title="No destinations found"
+        [description]="
+          query().search || query().status
+            ? 'Try changing the search or status filter.'
+            : 'Destinations will appear here when added.'
+        "
+      />
+    } @else {
+      <div class="destination-table">
+        <p-table
+          [value]="state.data.items"
+          [tableStyle]="{ 'min-width': '46rem' }"
+          [pt]="{
+            tableContainer: { tabindex: 0, role: 'region', 'aria-label': 'Destinations table' },
+          }"
+        >
+          <ng-template #header>
+            <tr>
+              @for (column of columns; track column.field) {
+                <th
+                  scope="col"
+                  [attr.aria-sort]="
+                    query().sortBy === column.field
+                      ? query().sortDirection === 'asc'
+                        ? 'ascending'
+                        : 'descending'
+                      : null
+                  "
+                >
+                  <button type="button" class="destination-sort" (click)="sort(column.field)">
+                    {{ column.label }}
+                    @if (query().sortBy === column.field) {
+                      <span
+                        class="pi"
+                        [class.pi-sort-up]="query().sortDirection === 'asc'"
+                        [class.pi-sort-down]="query().sortDirection === 'desc'"
+                        aria-hidden="true"
+                      ></span>
+                    }
+                  </button>
+                </th>
+              }
+              <th scope="col">Actions</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-row>
+            <tr>
+              <td>
+                <strong>{{ row.name }}</strong><small>{{ row.slug }}</small>
+              </td>
+              <td>{{ row.countryCode }}</td>
+              <td><app-status-badge [status]="row.status" /></td>
+              <td>{{ row.updatedAt | date: 'mediumDate' }}</td>
+              <td>
+                <div
+                  class="destination-actions"
+                  role="group"
+                  [attr.aria-label]="'Actions for ' + row.name"
+                >
+                  <a class="admin-action" [routerLink]="[row.id]" queryParamsHandling="preserve"
+                    >View</a
+                  >
+                  @if (admin()?.role === 'OWNER') {
+                    <a
+                      class="admin-action"
+                      [routerLink]="[row.id, 'edit']"
+                      queryParamsHandling="preserve"
+                      >Edit</a
+                    >
+                    <app-destination-status-actions [destination]="row" (changed)="reload.next()" />
+                  }
+                </div>
+              </td>
+            </tr>
+          </ng-template>
+        </p-table>
+      </div>
+    }
+    @if (state.data.total > 0) {
+      <p-paginator
+        [rows]="state.data.pageSize"
+        [first]="(state.data.page - 1) * state.data.pageSize"
+        [totalRecords]="state.data.total"
+        [rowsPerPageOptions]="[20, 50, 100]"
+        [pageLinkSize]="3"
+        (onPageChange)="paginate($event)"
+      />
+    }
+  }
+</section>

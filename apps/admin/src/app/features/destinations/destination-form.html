@@ -1,0 +1,110 @@
+<app-page-header [title]="id ? 'Edit destination' : 'Add destination'" />
+@if (loading()) {
+  <app-loading-state label="Loading destination" />
+} @else if (loadError()) {
+  <app-error-state [message]="loadError()" [canRetry]="true" (retry)="reload.next()" />
+  <a class="admin-action" routerLink="/destinations" queryParamsHandling="preserve"
+    >Back to destinations</a
+  >
+} @else {
+  <form class="admin-panel destination-panel" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <fieldset class="destination-fields" [disabled]="saving()">
+      <label for="destination-name"
+        >Name (required)
+        <input
+          id="destination-name"
+          formControlName="name"
+          required
+          maxlength="180"
+          [attr.aria-invalid]="invalid('name')"
+          [attr.aria-describedby]="invalid('name') ? 'name-error' : null"
+        />
+        @if (invalid('name')) {
+          <small id="name-error" role="alert">Enter a name up to 180 characters.</small>
+        }
+      </label>
+      <label for="destination-slug"
+        >Slug (required)
+        <input
+          id="destination-slug"
+          formControlName="slug"
+          required
+          maxlength="160"
+          [attr.aria-invalid]="invalid('slug')"
+          [attr.aria-describedby]="invalid('slug') || slugLocked() ? 'slug-help' : null"
+        />
+        @if (invalid('slug')) {
+          <small id="slug-help" role="alert"
+            >Use lowercase letters and numbers separated by single hyphens.</small
+          >
+        } @else if (slugLocked()) {
+          <small id="slug-help">The slug is fixed after first publication.</small>
+        }
+      </label>
+      <label for="destination-country"
+        >Country code (required)
+        <input
+          id="destination-country"
+          formControlName="countryCode"
+          required
+          maxlength="2"
+          [attr.aria-invalid]="invalid('countryCode')"
+          [attr.aria-describedby]="invalid('countryCode') ? 'country-error' : null"
+        />
+        @if (invalid('countryCode')) {
+          <small id="country-error" role="alert">Enter two letters, such as IN.</small>
+        }
+      </label>
+      <label for="destination-region"
+        >Region
+        <input
+          id="destination-region"
+          formControlName="region"
+          maxlength="120"
+          [attr.aria-invalid]="invalid('region')"
+          [attr.aria-describedby]="invalid('region') ? 'region-error' : null"
+        />
+        @if (invalid('region')) {
+          <small id="region-error" role="alert">Enter valid text up to 120 characters.</small>
+        }
+      </label>
+      <label for="destination-description" class="destination-wide"
+        >Description
+        <textarea
+          id="destination-description"
+          rows="6"
+          formControlName="description"
+          maxlength="8000"
+          [attr.aria-invalid]="invalid('description')"
+          [attr.aria-describedby]="invalid('description') ? 'description-error' : null"
+        ></textarea>
+        @if (invalid('description')) {
+          <small id="description-error" role="alert"
+            >Enter valid text up to 8,000 characters.</small
+          >
+        }
+      </label>
+    </fieldset>
+    <fieldset [disabled]="saving()">
+      <app-gallery-editor
+        [gallery]="gallery()"
+        (changed)="galleryChange.set($event)"
+        (uploading)="uploading.set($event)"
+      />
+    </fieldset>
+    @if (saveError()) {
+      <p role="alert">{{ saveError() }}</p>
+    }
+    <div class="destination-actions">
+      <button type="submit" class="admin-action" [disabled]="saving() || uploading()">
+        {{ saving() ? 'Saving…' : 'Save destination' }}
+      </button>
+      <a
+        class="admin-action"
+        [routerLink]="id ? ['/destinations', id] : ['/destinations']"
+        queryParamsHandling="preserve"
+        >Cancel</a
+      >
+    </div>
+  </form>
+}

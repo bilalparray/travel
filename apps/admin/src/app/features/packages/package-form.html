@@ -1,0 +1,254 @@
+<app-page-header [title]="id ? 'Edit package' : 'Add package'" />
+@if (loading()) {
+  <app-loading-state label="Loading package" />
+} @else if (loadError()) {
+  <app-error-state [message]="loadError()" [canRetry]="true" (retry)="load()" />
+} @else {
+  <form class="admin-panel package-panel" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <fieldset [disabled]="saving()">
+      <p-tabs [value]="tab()" (valueChange)="tab.set($event ?? 'basic')" [scrollable]="true">
+        <p-tablist>
+          <p-tab value="basic"
+            >Basic details
+            @if (invalid('basic')) {
+              <span class="package-error"> • Review</span>
+            }
+          </p-tab>
+          <p-tab value="itinerary"
+            >Itinerary
+            @if (invalid('itinerary')) {
+              <span class="package-error"> • Review</span>
+            }
+          </p-tab>
+          <p-tab value="pricing"
+            >Pricing
+            @if (invalid('pricing')) {
+              <span class="package-error"> • Review</span>
+            }
+          </p-tab>
+          <p-tab value="gallery">Gallery</p-tab>
+          <p-tab value="policies"
+            >Terms and policies
+            @if (invalid('policies')) {
+              <span class="package-error"> • Review</span>
+            }
+          </p-tab>
+          <p-tab value="seo"
+            >SEO and links
+            @if (invalid('seo')) {
+              <span class="package-error"> • Review</span>
+            }
+          </p-tab>
+        </p-tablist>
+        <p-tabpanels>
+          <p-tabpanel value="basic">
+            <div class="package-fields">
+              <label
+                >Name (required)
+                <input
+                  formControlName="name"
+                  maxlength="180"
+                  required
+                  [attr.aria-invalid]="submitted() && form.controls.name.invalid"
+                />
+                @if (submitted() && form.controls.name.invalid) {
+                  <small class="package-error">Enter a package name.</small>
+                }
+              </label>
+              <label
+                >Slug (required)
+                <input
+                  formControlName="slug"
+                  maxlength="160"
+                  required
+                  [attr.aria-invalid]="submitted() && form.controls.slug.invalid"
+                />
+                @if (submitted() && form.controls.slug.invalid) {
+                  <small class="package-error">Use lowercase letters, numbers and hyphens.</small>
+                }
+                @if (row()?.publishedAt) {
+                  <small>The slug is fixed after first publication.</small>
+                }
+              </label>
+              <label
+                >Category
+                <select formControlName="category">
+                  @for (category of categories; track category) {
+                    <option [value]="category">{{ category }}</option>
+                  }
+                </select>
+              </label>
+              <label
+                >Duration in nights (required)
+                <input
+                  type="number"
+                  min="0"
+                  max="32767"
+                  step="1"
+                  formControlName="durationNights"
+                  required
+                />
+                @if (submitted() && form.controls.durationNights.invalid) {
+                  <small class="package-error">Enter a whole number from 0 to 32,767.</small>
+                }
+              </label>
+              <label
+                >Minimum travellers
+                <input type="number" min="1" max="32767" step="1" formControlName="minTravellers"
+              /></label>
+              <label
+                >Maximum travellers
+                <input type="number" min="1" max="32767" step="1" formControlName="maxTravellers"
+              /></label>
+              <label class="package-wide"
+                >Summary <textarea formControlName="summary" maxlength="8000" rows="2"></textarea>
+              </label>
+              <label class="package-wide"
+                >Description
+                <textarea formControlName="description" maxlength="8000" rows="4"></textarea>
+              </label>
+            </div>
+            <label><input type="checkbox" formControlName="isFeatured" /> Featured package</label>
+            <h2>Destinations</h2>
+            <details>
+              <summary>Choose destinations</summary>
+              <app-destination-picker [exclude]="selectedIds()" (picked)="pick($event)" />
+            </details>
+            <ol>
+              @for (destination of destinations(); track destination.id; let index = $index) {
+                <li class="package-actions">
+                  <span>{{ destination.name }}</span><app-status-badge
+                    [status]="destination.status"
+                  />
+                  <button
+                    class="admin-action"
+                    type="button"
+                    [disabled]="index === 0"
+                    (click)="moveDestination(index, -1)"
+                  >
+                    Move destination up
+                  </button>
+                  <button
+                    class="admin-action"
+                    type="button"
+                    [disabled]="index === destinations().length - 1"
+                    (click)="moveDestination(index, 1)"
+                  >
+                    Move destination down
+                  </button>
+                  <button
+                    class="admin-action"
+                    type="button"
+                    (click)="removeDestination(destination)"
+                  >
+                    Remove destination
+                  </button>
+                </li>
+              }
+            </ol>
+          </p-tabpanel>
+          <p-tabpanel value="itinerary">
+            <app-package-itinerary-editor
+              [days]="form.controls.days"
+              [destinations]="destinations()"
+              [duration]="form.controls.durationNights.value ?? 0"
+            />
+          </p-tabpanel>
+          <p-tabpanel value="pricing">
+            <p>Starting prices are indicative and do not establish a confirmed booking total.</p>
+            <div class="package-fields">
+              <label
+                >Pricing basis
+                <select formControlName="pricingType">
+                  <option value="PER_PERSON">Per person</option>
+                  <option value="PER_GROUP">Per group</option>
+                </select></label
+              >
+              <label
+                >Currency <input formControlName="currencyCode" maxlength="3" placeholder="INR"
+              /></label>
+              <label
+                >Starting price
+                <input
+                  formControlName="startingPrice"
+                  inputmode="decimal"
+                  maxlength="15"
+                  [attr.aria-invalid]="submitted() && form.controls.startingPrice.invalid"
+              /></label>
+              <label
+                >Discounted price
+                <input
+                  formControlName="discountedPrice"
+                  inputmode="decimal"
+                  maxlength="15"
+                  [attr.aria-invalid]="submitted() && form.controls.discountedPrice.invalid"
+              /></label>
+            </div>
+            @if (invalid('pricing') && problemTab() !== 'pricing') {
+              <p class="package-error">
+                Enter a three-letter currency and non-negative prices with up to two decimal places.
+              </p>
+            }
+          </p-tabpanel>
+          <p-tabpanel value="gallery">
+            <app-gallery-editor
+              subject="package"
+              [gallery]="row()?.gallery ?? null"
+              (changed)="galleryChange.set($event)"
+              (uploading)="uploading.set($event)"
+            />
+          </p-tabpanel>
+          <p-tabpanel value="policies">
+            <div class="package-fields">
+              <label
+                >Inclusions (one per line)
+                <textarea formControlName="inclusions" rows="5"></textarea>
+              </label>
+              <label
+                >Exclusions (one per line)
+                <textarea formControlName="exclusions" rows="5"></textarea>
+              </label>
+              @for (field of policyFields; track field.key) {
+                <label class="package-wide"
+                  >{{ field.label }}
+                  <textarea [formControlName]="field.key" maxlength="8000" rows="3"></textarea>
+                </label>
+              }
+            </div>
+            @if (invalid('policies')) {
+              <p class="package-error">
+                Enter up to 100 inclusions and 100 exclusions with at most 500 characters per line.
+              </p>
+            }
+          </p-tabpanel>
+          <p-tabpanel value="seo">
+            <div class="package-fields">
+              <label>SEO title <input formControlName="seoTitle" maxlength="70" /></label>
+              <label
+                >YouTube URL <input type="url" formControlName="youtubeUrl" maxlength="2048"
+              /></label>
+              <label class="package-wide"
+                >SEO description
+                <textarea formControlName="seoDescription" maxlength="180" rows="3"></textarea>
+              </label>
+            </div>
+          </p-tabpanel>
+        </p-tabpanels>
+      </p-tabs>
+    </fieldset>
+    @if (error()) {
+      <p role="alert">{{ error() }}</p>
+    }
+    <div class="package-actions">
+      <button type="submit" class="admin-action" [disabled]="saving() || uploading()">
+        {{ saving() ? 'Saving…' : id && row()?.status !== 'DRAFT' ? 'Save package' : 'Save draft' }}
+      </button>
+      <a
+        class="admin-action"
+        [routerLink]="id ? ['/packages', id] : ['/packages']"
+        queryParamsHandling="preserve"
+        >Cancel</a
+      >
+    </div>
+  </form>
+}
