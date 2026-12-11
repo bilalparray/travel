@@ -143,4 +143,10 @@ export interface CatalogueSnapshotV1 {
       })
     | null;
   catalogueDiscountedPrice?: DecimalAmount;
+  durationNights?: number;
+  minTravellers?: number | null;
+  maxTravellers?: number | null;
+  description?: string | null;
+  room?: { name: string; maxGuests: number };
+  seats?: number;
 }

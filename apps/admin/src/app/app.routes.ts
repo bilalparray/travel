@@ -1,13 +1,13 @@
 import { inject } from '@angular/core';
 import type { Routes } from '@angular/router';
-import { BRAND } from './core/config/brand';
+import { AdminBrand } from './core/config/admin-brand';
 import { navigation } from './core/config/navigation';
-import { authGuard, guestGuard } from './core/guards/auth.guards';
+import { authGuard, guestGuard, ownerGuard } from './core/guards/auth.guards';
 import { loadAdminTheme } from './core/config/load-admin-theme';
 
 const placeholder = () =>
   import('./features/placeholder/placeholder').then(({ Placeholder }) => Placeholder);
-const adminTitle = (label: string) => () => `${inject(BRAND).name} Admin | ${label}`;
+const adminTitle = (label: string) => () => `${inject(AdminBrand).value().name} Admin | ${label}`;
 
 export const routes: Routes = [
   {
@@ -60,7 +60,32 @@ export const routes: Routes = [
                         loadChildren: () =>
                           import('./features/hotels/hotel.routes').then((module) => module.routes),
                       }
-                    : { loadComponent: placeholder }),
+                    : path === 'cars'
+                      ? {
+                          loadChildren: () =>
+                            import('./features/cars/car.routes').then((module) => module.routes),
+                        }
+                      : path === 'bookings'
+                        ? { loadChildren: () => import('./features/bookings/booking.routes').then((module) => module.routes) }
+                        : path === 'inquiries' || path === 'customers'
+                          ? {
+                            canActivate: [ownerGuard], canActivateChild: [ownerGuard],
+                            loadChildren: () => import('./features/agency/agency.routes').then(module =>
+                              path === 'inquiries' ? module.inquiryRoutes : module.customerRoutes),
+                          }
+                          : path === 'settings'
+                            ? {
+                              canActivate: [ownerGuard],
+                              loadComponent: () => import('./features/agency/agency-settings').then(module => module.AgencySettingsPage),
+                            }
+                            : path.startsWith('website/')
+                              ? {
+                                canActivate: [ownerGuard],
+                                loadComponent: path === 'website/homepage' || path === 'website/gallery'
+                                  ? () => import('./features/website/website-settings').then(module => module.WebsiteSettings)
+                                  : () => import('./features/website/website-content').then(module => module.WebsiteContent),
+                              }
+                              : { loadComponent: placeholder }),
         })),
       ),
       {

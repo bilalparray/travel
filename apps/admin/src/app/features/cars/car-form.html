@@ -1,0 +1,267 @@
+<app-page-header [title]="id ? 'Edit vehicle' : 'Add vehicle'" />
+@if (loading()) {
+  <app-loading-state label="Loading vehicle form" />
+} @else if (loadError()) {
+  <app-error-state [message]="loadError()" [canRetry]="true" (retry)="load()" />
+} @else {
+  <form class="admin-panel hotel-panel" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <fieldset [disabled]="saving()">
+      <p-tabs
+        [value]="activeTab()"
+        (valueChange)="activeTab.set($event ?? 'basic')"
+        [scrollable]="true"
+      >
+        <p-tablist>
+          @for (tab of tabs; track tab.id) {
+            <p-tab [value]="tab.id"
+              >{{ tab.label }}
+              @if (hasInvalid(tab.fields)) {
+                <span class="hotel-error">(check fields)</span>
+              }
+            </p-tab>
+          }
+        </p-tablist>
+        <p-tabpanels>
+          <p-tabpanel value="basic">
+            <div class="hotel-fields">
+              <label
+                >Vehicle name (required)
+                <input
+                  formControlName="name"
+                  maxlength="180"
+                  required
+                  [attr.aria-invalid]="invalid('name')"
+                />
+                @if (invalid('name')) {
+                  <span class="hotel-error">Enter a vehicle name.</span>
+                }
+              </label>
+              <label
+                >Slug (required)
+                <input
+                  formControlName="slug"
+                  maxlength="160"
+                  required
+                  [attr.aria-invalid]="invalid('slug')"
+                />
+                @if (invalid('slug')) {
+                  <span class="hotel-error">Use lowercase letters, numbers and hyphens.</span>
+                }
+              </label>
+              <label
+                >Vehicle category (required)
+                <select
+                  formControlName="vehicleCategoryId"
+                  required
+                  [attr.aria-invalid]="invalid('vehicleCategoryId')"
+                >
+                  <option value="">Choose a category</option>
+                  @for (item of categories(); track item.id) {
+                    <option [value]="item.id">
+                      {{ item.name
+                      }}{{
+                        item.status === 'PUBLISHED' ? '' : ' (' + item.status.toLowerCase() + ')'
+                      }}
+                    </option>
+                  }
+                </select>
+                @if (invalid('vehicleCategoryId')) {
+                  <span class="hotel-error">Choose a vehicle category.</span>
+                }
+              </label>
+              <label
+                >Description
+                <textarea formControlName="description" maxlength="8000" rows="4"></textarea>
+              </label>
+              <label
+                ><span
+                  ><input type="checkbox" formControlName="isFeatured" /> Featured vehicle</span
+                ></label
+              >
+            </div>
+          </p-tabpanel>
+          <p-tabpanel value="specifications">
+            <div class="hotel-fields">
+              <label
+                >Manufacturer (required)
+                <input
+                  formControlName="manufacturer"
+                  maxlength="120"
+                  required
+                  [attr.aria-invalid]="invalid('manufacturer')"
+                />
+                @if (invalid('manufacturer')) {
+                  <span class="hotel-error">Enter a manufacturer.</span>
+                }
+              </label>
+              <label
+                >Model (required)
+                <input
+                  formControlName="model"
+                  maxlength="120"
+                  required
+                  [attr.aria-invalid]="invalid('model')"
+                />
+                @if (invalid('model')) {
+                  <span class="hotel-error">Enter a model.</span>
+                }
+              </label>
+              <label
+                >Passenger seats (required)
+                <input
+                  type="number"
+                  min="1"
+                  max="32767"
+                  step="1"
+                  formControlName="seats"
+                  required
+                  [attr.aria-invalid]="invalid('seats')"
+                />
+                @if (invalid('seats')) {
+                  <span class="hotel-error">Enter a whole number from 1 to 32,767.</span>
+                }
+              </label>
+              <label
+                >Luggage capacity (required)
+                <input
+                  type="number"
+                  min="0"
+                  max="32767"
+                  step="1"
+                  formControlName="luggageCapacity"
+                  required
+                  [attr.aria-invalid]="invalid('luggageCapacity')"
+                />
+                @if (invalid('luggageCapacity')) {
+                  <span class="hotel-error">Enter a whole number from 0 to 32,767.</span>
+                }
+              </label>
+              <label
+                >Transmission
+                <select formControlName="transmission">
+                  <option value="MANUAL">Manual</option>
+                  <option value="AUTOMATIC">Automatic</option>
+                </select>
+              </label>
+              <label
+                ><span
+                  ><input type="checkbox" formControlName="hasAc" /> Air conditioning</span
+                ></label
+              >
+              <label
+                ><span
+                  ><input type="checkbox" formControlName="driverIncluded" /> Driver included</span
+                ></label
+              >
+            </div>
+          </p-tabpanel>
+          <p-tabpanel value="pricing">
+            <div class="hotel-fields">
+              <label
+                >Pricing basis
+                <select formControlName="pricingType">
+                  @for (basis of pricingTypes; track basis) {
+                    <option [value]="basis">{{ pricingLabels[basis] }}</option>
+                  }
+                </select>
+              </label>
+              @if (form.controls.pricingType.value !== 'ON_REQUEST') {
+                <label
+                  >Starting price {{ row()?.status === 'PUBLISHED' ? '(required)' : '' }}
+                  <input
+                    inputmode="decimal"
+                    formControlName="startingPrice"
+                    maxlength="15"
+                    [attr.aria-invalid]="invalid('startingPrice')"
+                  />
+                  @if (invalid('startingPrice')) {
+                    <span class="hotel-error"
+                      >Enter a non-negative price with up to two decimal places.</span
+                    >
+                  }
+                </label>
+                <label
+                  >Currency
+                  <input
+                    formControlName="currencyCode"
+                    maxlength="3"
+                    [attr.aria-invalid]="invalid('currencyCode')"
+                  />
+                  @if (invalid('currencyCode')) {
+                    <span class="hotel-error">Use a three-letter currency code.</span>
+                  }
+                </label>
+                <p class="hotel-wide">
+                  This starting price is an estimate. The booking total is confirmed separately.
+                </p>
+              }
+            </div>
+          </p-tabpanel>
+          <p-tabpanel value="gallery">
+            <div class="hotel-fields">
+              <label class="hotel-wide"
+                >YouTube URL
+                <input
+                  formControlName="youtubeUrl"
+                  type="url"
+                  maxlength="2048"
+                  [attr.aria-invalid]="invalid('youtubeUrl')"
+                />
+                @if (invalid('youtubeUrl')) {
+                  <span class="hotel-error">Enter an HTTPS URL.</span>
+                }
+              </label>
+              <div class="hotel-wide">
+                <app-gallery-editor
+                  subject="vehicle"
+                  [gallery]="row()?.gallery ?? null"
+                  (changed)="galleryChange.set($event)"
+                  (uploading)="uploading.set($event)"
+                />
+              </div>
+            </div>
+          </p-tabpanel>
+          <p-tabpanel value="policies">
+            <div class="hotel-fields">
+              <label
+                >Included charges
+                <textarea formControlName="includedCharges" maxlength="8000" rows="4"></textarea>
+              </label>
+              <label
+                >Excluded charges
+                <textarea formControlName="excludedCharges" maxlength="8000" rows="4"></textarea>
+              </label>
+              <label class="hotel-wide"
+                >Terms and conditions
+                <textarea formControlName="termsAndConditions" maxlength="8000" rows="5"></textarea>
+              </label>
+            </div>
+          </p-tabpanel>
+          <p-tabpanel value="seo">
+            <div class="hotel-fields">
+              <label>SEO title <input formControlName="seoTitle" maxlength="70" /></label>
+              <label
+                >SEO description
+                <textarea formControlName="seoDescription" maxlength="180" rows="3"></textarea>
+              </label>
+            </div>
+          </p-tabpanel>
+        </p-tabpanels>
+      </p-tabs>
+    </fieldset>
+    @if (error()) {
+      <p role="alert">{{ error() }}</p>
+    }
+    <div class="hotel-actions">
+      <button type="submit" class="admin-action" [disabled]="saving() || uploading()">
+        {{ saving() ? 'Saving…' : id ? 'Save vehicle' : 'Save vehicle draft' }}
+      </button>
+      <a
+        class="admin-action"
+        [routerLink]="id ? ['/cars', id] : ['/cars']"
+        queryParamsHandling="preserve"
+        >Cancel</a
+      >
+    </div>
+  </form>
+}

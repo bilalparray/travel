@@ -1,0 +1,81 @@
+﻿<footer aria-label="Website footer">
+  @if (settings(); as brand) {
+    <section class="invitation" aria-labelledby="footer-invite">
+      <img src="/images/lake-planning.webp" loading="lazy" decoding="async" alt="" class="landscape" />
+      <div class="site-container invite-inner">
+        <div>
+          <h2 id="footer-invite">Ready for your next adventure?</h2>
+          <p>Tell us where you’d like to go. Let’s plan the journey together.</p>
+        </div>
+        <div class="actions">
+          @if (call(); as url) {
+            <a class="action gold" [href]="url">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3H4a1 1 0 0 0-1 1 17 17 0 0 0 17 17 1 1 0 0 0 1-1v-3l-5-2-2 2a13 13 0 0 1-7-7l2-2-2-5Z"/></svg>
+              Call Us
+            </a>
+          }
+          @if (whatsapp(); as url) {
+            <a class="action outline" [href]="url" target="_blank" rel="noopener noreferrer">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12 7.8L4 21l1.4-4.6A8.5 8.5 0 1 1 21 11.5Z M9 8l1 2-.7 1a6 6 0 0 0 3.7 3l1-1 2 1"/></svg>
+              WhatsApp
+            </a>
+          }
+          @if (!call() && !whatsapp()) {
+            <a class="action gold" routerLink="/contact">Plan your trip <span aria-hidden="true">↗</span></a>
+          }
+        </div>
+      </div>
+    </section>
+    <div class="site-container">
+      <div class="columns">
+        <section class="branding" aria-label="Agency">
+          <a class="signature" routerLink="/">
+            @if (brand.logo?.url || brand.logoUrl; as logo) {
+              <img [src]="logo" alt="" width="44" height="44" loading="lazy" />
+            }
+            {{ brand.name }}
+          </a>
+          @if (brand.tagline) { <p>{{ brand.tagline }}</p> }
+          <div class="socials">
+            @for (item of socials; track item.key) {
+              @if (brand.socialLinks[item.key]; as url) {
+                <a [href]="url" [attr.aria-label]="item.label" target="_blank" rel="noopener noreferrer">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="item.path"/></svg>
+                </a>
+              }
+            }
+          </div>
+        </section>
+        <nav aria-label="Explore the catalogue"><h3>Explore</h3>
+          <a routerLink="/destinations">Destinations</a><a routerLink="/packages">Tour packages</a>
+          <a routerLink="/hotels">Hotels</a><a routerLink="/cars">Car rentals</a>
+        </nav>
+        <nav aria-label="Quick links"><h3>Quick links</h3>
+          <a routerLink="/about">About Us</a><a routerLink="/contact">Contact Us</a>
+          <a routerLink="/track-booking">Track Booking</a>
+          @if (brand.footer?.hasFaqs) { <a routerLink="/" fragment="faq-title">FAQs</a> }
+        </nav>
+        @if (brand.footer?.destinations?.length) {
+          <nav aria-label="Popular destinations"><h3>Popular destinations</h3>
+            @for (place of brand.footer!.destinations; track place.slug) {
+              <a [routerLink]="['/destinations', place.slug]">{{ place.name }}</a>
+            }
+          </nav>
+        }
+        <section class="contact" aria-label="Contact information"><h3>Get in touch</h3>
+          <address>
+            @if (brand.address) { <p>{{ brand.address }}</p> }
+            @if (call(); as url) { <a [href]="url">{{ brand.phone }}</a> }
+            @if (brand.email) { <a [href]="'mailto:' + brand.email">{{ brand.email }}</a> }
+            @if (whatsapp(); as url) { <a [href]="url" target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a> }
+            <a class="inquire" routerLink="/contact">Send an inquiry <span aria-hidden="true">↗</span></a>
+          </address>
+        </section>
+      </div>
+      <div class="legal">
+        <p>© {{ year }} {{ brand.name }}. All rights reserved.</p>
+        <nav aria-label="Legal"><a routerLink="/privacy-policy">Privacy Policy</a><a routerLink="/terms-and-conditions">Terms and Conditions</a></nav>
+      </div>
+    </div>
+  }
+</footer>

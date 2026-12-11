@@ -1,7 +1,7 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { TooltipModule } from 'primeng/tooltip';
-import { BRAND } from '../../core/config/brand';
+import { AdminBrand } from '../../core/config/admin-brand';
 import { visibleNavigation } from '../../core/config/navigation';
 import { AuthService } from '../../features/auth/services/auth.service';
 
@@ -13,15 +13,19 @@ import { AuthService } from '../../features/auth/services/auth.service';
       <a
         class="sidebar-brand"
         routerLink="/dashboard"
-        [attr.aria-label]="brand.name + ' dashboard'"
+        [attr.aria-label]="brand().name + ' dashboard'"
         (click)="selected.emit()"
       >
-        @if (brand.logoUrl && !logoFailed()) {
-          <img [src]="brand.logoUrl" alt="" (error)="logoFailed.set(true)" />
+        @if (brand().logoUrl; as url) {
+          @if (logoFailed() !== url) {
+            <img [src]="url" alt="" (error)="logoFailed.set(url)" />
+          } @else {
+            <span class="pi pi-compass" aria-hidden="true"></span>
+          }
         } @else {
           <span class="pi pi-compass" aria-hidden="true"></span>
         }
-        <span class="sidebar-label">{{ brand.name }}<small>Administration</small></span>
+        <span class="sidebar-label break-words min-w-0">{{ brand().name }}<small>Administration</small></span>
       </a>
       <nav aria-label="Admin navigation">
         @for (group of groups(); track group.label) {
@@ -30,7 +34,7 @@ import { AuthService } from '../../features/auth/services/auth.service';
             @for (link of group.links; track link.path) {
               <a
                 class="sidebar-link"
-                [routerLink]="['/', link.path]"
+                [routerLink]="'/' + link.path"
                 routerLinkActive="is-active"
                 ariaCurrentWhenActive="page"
                 [attr.aria-label]="link.label"
@@ -69,8 +73,8 @@ import { AuthService } from '../../features/auth/services/auth.service';
 })
 export class Sidebar {
   private readonly auth = inject(AuthService);
-  protected readonly brand = inject(BRAND);
-  protected readonly logoFailed = signal(false);
+  protected readonly brand = inject(AdminBrand).value;
+  protected readonly logoFailed = signal<string | null>(null);
   protected readonly groups = computed(() => visibleNavigation(this.auth.admin()?.role));
   readonly collapsed = input(false);
   readonly signingOut = input(false);

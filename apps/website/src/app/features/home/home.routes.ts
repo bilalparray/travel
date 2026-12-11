@@ -1,11 +1,10 @@
-import { inject } from '@angular/core';
 import type { Routes } from '@angular/router';
-import { BRAND } from '../../core/config/brand';
+import { resolveHome } from '../../core/catalogue';
 
 export const routes: Routes = [
   {
     path: '',
-    title: () => inject(BRAND).fullName,
+    resolve: { view: resolveHome },
     loadComponent: () => import('./pages/home').then((module) => module.Home),
   },
 ];

@@ -3,12 +3,12 @@ import {
   DESTINATION_SLUG_PATTERN,
   HOTEL_SORT_FIELDS,
   LOCAL_TIME_PATTERN,
-  MEDIA_GALLERY_LIMIT,
   CATALOGUE_PRICE_PATTERN,
   HotelCategory,
   HotelMealPlan,
   PublicationStatus,
 } from '@tuktuk/shared';
+import { galleryChangeBody } from '../media/gallery.validation.js';
 
 const text = (max: number) =>
   z
@@ -30,23 +30,6 @@ const positive = z
   .regex(/^[1-9][0-9]*$/)
   .transform(Number);
 
-const gallery = z.strictObject({
-  expected: z.strictObject({ id: hotelId, updatedAt: timestamp }).nullable(),
-  items: z
-    .array(
-      z.strictObject({
-        mediaAssetId: hotelId,
-        altTextOverride: text(500)
-          .nullable()
-          .transform((s) => s || null),
-      }),
-    )
-    .max(MEDIA_GALLERY_LIMIT)
-    .refine(
-      (items) => distinct(items.map((item) => item.mediaAssetId)),
-      'Each image can appear once.',
-    ),
-});
 const link = optionalText(2048).refine((value) => {
   if (!value) return true;
   try {
@@ -60,7 +43,7 @@ const sharedFields = {
   name: text(180).refine(Boolean, 'Enter a name.'),
   slug: z.string().trim().toLowerCase().max(160).regex(DESTINATION_SLUG_PATTERN).optional(),
   description: optionalText(8000),
-  gallery: gallery.optional(),
+  gallery: galleryChangeBody.optional(),
 };
 
 export const createHotelBody = z.strictObject({

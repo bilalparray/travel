@@ -1,0 +1,61 @@
+<section class="agency-page">
+  <a class="agency-link justify-self-start" routerLink="/customers">Back to customers</a>
+  @if (loadError()) {
+    <app-error-state [message]="loadError()" [canRetry]="true" (retry)="load()" />
+  } @else if (profile(); as row) {
+    <app-page-header [title]="row.fullName || 'Customer profile'">
+      @if (row.anonymizedAt || row.archivedAt) { <span class="agency-status">{{ row.anonymizedAt ? 'Anonymized' : 'Archived' }}</span> }
+    </app-page-header>
+    <form class="agency-panel" [formGroup]="form" (ngSubmit)="save()">
+      <h2>Contact information</h2>
+      <fieldset class="agency-fields" [disabled]="saving() || !!row.archivedAt || !!row.anonymizedAt">
+        <label>Name <input formControlName="name" required maxlength="180" /></label>
+        <label>Phone (with country code) <input type="tel" formControlName="phone" maxlength="64" /></label>
+        <label>Email <input type="email" formControlName="email" maxlength="254" /></label>
+        @if (form.invalid && form.touched) { <p class="agency-error agency-wide" role="alert">Enter a name and check the email format.</p> }
+        @if (saveError()) { <p class="agency-error agency-wide" role="alert">{{ saveError() }}</p> }
+        @if (!row.archivedAt && !row.anonymizedAt) {
+          <div class="agency-actions agency-wide">
+            <button type="submit" class="admin-action" [disabled]="form.pristine">{{ saving() ? 'Saving…' : 'Save contact' }}</button>
+            <button type="button" class="admin-action" (click)="load()">Reload</button>
+          </div>
+        }
+      </fieldset>
+      @if (!row.anonymizedAt && !row.archivedAt) {
+        <div class="agency-actions mt-4">
+          <app-contact-actions [phone]="row.phone" [email]="row.email" />
+          <a class="admin-action" routerLink="/inquiries/new" [queryParams]="{ customerId: row.id }">Create linked inquiry</a>
+        </div>
+      }
+    </form>
+    <section class="agency-panel">
+      <h2>Customer history</h2>
+      <div class="agency-actions mb-3">
+        <button class="admin-action" type="button" [attr.aria-pressed]="history().kind === 'bookings'" (click)="history.set({ kind: 'bookings', page: 1 })">Bookings</button>
+        <button class="admin-action" type="button" [attr.aria-pressed]="history().kind === 'inquiries'" (click)="history.set({ kind: 'inquiries', page: 1 })">Inquiries</button>
+      </div>
+      @let result = records();
+      @switch (result.state) {
+        @case ('loading') { <app-loading-state label="Loading history" /> }
+        @case ('error') { <app-error-state [message]="result.message" [canRetry]="true" (retry)="retryHistory()" /> }
+        @case ('ready') {
+          @if (!result.data.items.length) { <app-empty-state [title]="'No linked ' + result.kind" description="History appears here when a record is linked to this customer." /> }
+          <ul>
+            @for (item of result.data.items; track item.id) {
+              <li class="agency-record">
+                @if ('reference' in item) { <div><a [routerLink]="['/bookings', item.id]">{{ item.reference }}</a><p>{{ item.type }}</p></div> }
+                @else { <div><a [routerLink]="['/inquiries', item.id]">{{ item.subject || 'General inquiry' }}</a></div> }
+                <app-status-badge [status]="item.status" />
+                <time [attr.datetime]="item.createdAt">{{ item.createdAt | date: 'mediumDate' }}</time>
+              </li>
+            }
+          </ul>
+          @if (result.data.total > result.data.pageSize) {
+            <p-paginator [rows]="result.data.pageSize" [first]="(result.data.page - 1) * result.data.pageSize"
+              [totalRecords]="result.data.total" [pageLinkSize]="3" (onPageChange)="paginate($event)" />
+          }
+        }
+      }
+    </section>
+  } @else { <app-loading-state label="Loading customer" /> }
+</section>

@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import * as shared from '@tuktuk/shared';
 import * as prisma from '../src/generated/prisma/enums.js';
+import { inquiryInput } from '../src/modules/agency/agency.validation.js';
 import {
+  bookingTrackingSchema,
   bookingStatusChangeSchema,
   confirmedBookingDetailsSchema,
   publicBookingContactSchema,
@@ -24,6 +26,18 @@ const enumNames = [
   'CarTripType',
   'InquiryStatus',
 ] as const;
+
+test('inquiries, bookings and tracking normalize national and international mobile numbers consistently', () => {
+  for (const [input, expected] of [['98765 43210', '+919876543210'], ['+1 (202) 555-0102', '+12025550102']]) {
+    const contact = { name: 'Guest', phone: input };
+    assert.equal(inquiryInput.parse({ ...contact, message: 'Example inquiry' }).phone, expected);
+    assert.equal(publicBookingContactSchema.parse(contact).phone, expected);
+    assert.equal(bookingTrackingSchema.parse({ reference: 'TT-EXAMPLE', phone: input }).phone, expected);
+  }
+  for (const phone of ['123', '98765abc10', '98765432101']) {
+    assert.equal(publicBookingContactSchema.safeParse({ name: 'Guest', phone }).success, false);
+  }
+});
 
 test('shared enum exports match the generated Prisma enums', () => {
   for (const name of enumNames) {

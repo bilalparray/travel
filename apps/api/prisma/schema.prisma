@@ -198,6 +198,7 @@ model MediaAsset {
   defaultAltText String?          @map("default_alt_text")
   galleryItems   GalleryItem[]
   agencySettings AgencySettings[]
+  homepageBanners HomepageBanner[]
   createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -213,6 +214,7 @@ model Gallery {
   hotels         Hotel[]
   roomCategories HotelRoomCategory[]
   cars           Car[]
+  homepageSettings HomepageSettings[]
   createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -715,4 +717,77 @@ model AuditLog {
   @@index([requestId])
   @@index([createdAt])
   @@map("audit_logs")
+}
+
+model HomepageSettings {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  singleton   Boolean  @unique @default(true)
+  heroVisible Boolean  @default(true) @map("hero_visible")
+  sections    Json     @default("[]")
+  galleryId   String?  @map("gallery_id") @db.Uuid
+  gallery     Gallery? @relation(fields: [galleryId], references: [id], onDelete: Restrict)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("homepage_settings")
+}
+
+model HomepageBanner {
+  id          String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title       String            @db.VarChar(160)
+  subtitle    String?           @db.VarChar(350)
+  mediaAssetId String           @map("media_asset_id") @db.Uuid
+  mediaAsset  MediaAsset        @relation(fields: [mediaAssetId], references: [id], onDelete: Restrict)
+  ctaLabel    String?           @map("cta_label") @db.VarChar(60)
+  ctaPath     String?           @map("cta_path") @db.VarChar(180)
+  position    Int               @default(0)
+  status      PublicationStatus @default(DRAFT)
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([status, position])
+  @@index([mediaAssetId])
+  @@map("homepage_banners")
+}
+
+model HomepageVideo {
+  id          String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  youtubeId   String            @unique @map("youtube_id") @db.VarChar(11)
+  isShort     Boolean           @default(false) @map("is_short")
+  title       String            @db.VarChar(160)
+  description String?           @db.VarChar(600)
+  position    Int               @default(0)
+  status      PublicationStatus @default(DRAFT)
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([status, position])
+  @@map("homepage_videos")
+}
+
+model HomepageBenefit {
+  id          String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title       String            @db.VarChar(120)
+  description String            @db.VarChar(350)
+  icon        String            @db.VarChar(16)
+  position    Int               @default(0)
+  status      PublicationStatus @default(DRAFT)
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([status, position])
+  @@map("homepage_benefits")
+}
+
+model HomepageFaq {
+  id        String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  question  String            @db.VarChar(200)
+  answer    String            @db.VarChar(2000)
+  position  Int               @default(0)
+  status    PublicationStatus @default(DRAFT)
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([status, position])
+  @@map("homepage_faqs")
 }

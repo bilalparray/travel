@@ -4,8 +4,13 @@ import { RouterLink } from '@angular/router';
 @Component({
   imports: [RouterLink],
   template: `
-    <h1 class="text-3xl font-semibold">Page not found</h1>
-    <a routerLink="/" class="mt-4 inline-block underline">Back to home</a>
+    <div class="site-container py-16">
+      <div class="message-box">
+        <h1>Page not found</h1>
+        <p>This page is unavailable.</p>
+        <a routerLink="/" class="button-primary mt-3">Back to home</a>
+      </div>
+    </div>
   `,
 })
 export class NotFound {}

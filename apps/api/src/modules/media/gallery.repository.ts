@@ -56,6 +56,7 @@ export async function prepareGalleryChange(
               hotels: true,
               roomCategories: true,
               cars: true,
+              homepageSettings: true,
             },
           },
         },

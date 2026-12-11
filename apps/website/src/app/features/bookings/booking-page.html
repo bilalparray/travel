@@ -1,0 +1,115 @@
+@let state = view();
+<section class="site-container py-8 md:py-12">
+  @if (receipt(); as result) {
+    <div class="summary-panel mx-auto max-w-2xl" role="status" [appContactContext]="{ kind: 'booking', reference: result.reference }">
+      <h1 class="text-3xl font-bold">Request received</h1>
+      <p>Your booking reference is <strong>{{ result.reference }}</strong>.</p>
+      <a class="button-primary" routerLink="/track-booking" [state]="{ reference: result.reference }">Track this booking</a>
+      <p>The agency will review your request and contact you to confirm availability and pricing.</p>
+      <app-contact-action [settings]="state.settings" />
+      <a routerLink="/" class="text-link">Return to homepage</a>
+    </div>
+  } @else if (state.result.data; as item) {
+    <a class="text-link" [routerLink]="['/', item.kind, item.slug]">Back to {{ item.name }}</a>
+    <h1 class="my-5 text-3xl font-bold">Request a booking</h1>
+    <div class="grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      <aside class="summary-panel">
+        @if (item.cover) {
+          <div class="aspect-video overflow-hidden rounded-xl">
+            <app-catalogue-image [image]="item.cover" [priority]="true" />
+          </div>
+        }
+        <h2 class="text-xl font-semibold">{{ item.name }}</h2>
+        <p>{{ price(item) }}</p>
+        <p class="text-sm text-muted">The agency will confirm availability and the final price with you.</p>
+      </aside>
+      <form class="summary-panel grid gap-6" novalidate (submit)="$event.preventDefault(); submit(item, formError)" [attr.aria-busy]="sending()">
+        <fieldset [disabled]="sending()" class="grid gap-6">
+          <app-booking-contact [contact]="contact" />
+          @switch (item.kind) {
+            @case ('packages') {
+              <fieldset [formGroup]="packageForm" class="grid gap-4 sm:grid-cols-2">
+                <legend class="mb-3 text-xl font-semibold">Travel details</legend>
+                <label class="booking-field sm:col-span-2">Preferred departure date
+                  <input type="date" formControlName="departureDate" [min]="today()" required />
+                </label>
+                <label class="booking-field">Adults <input type="number" min="1" max="32767" formControlName="adultCount" required /></label>
+                <label class="booking-field">Children <input type="number" min="0" max="32767" formControlName="childCount" required /></label>
+                @if (item.minTravellers || item.maxTravellers) {
+                  <p class="text-sm sm:col-span-2">Party size
+                    @if (item.minTravellers) { · Minimum {{ item.minTravellers }} }
+                    @if (item.maxTravellers) { · Maximum {{ item.maxTravellers }} }
+                  </p>
+                }
+              </fieldset>
+            }
+            @case ('hotels') {
+              <fieldset [formGroup]="hotelForm" class="grid gap-4 sm:grid-cols-2">
+                <legend class="mb-3 text-xl font-semibold">Stay details</legend>
+                <label class="booking-field sm:col-span-2">Room category (optional)
+                  <select formControlName="roomSlug">
+                    <option value="">Help me choose</option>
+                    @for (room of item.rooms; track room.slug) {
+                      <option [value]="room.slug">{{ room.name }} · up to {{ room.maxGuests }} per room
+                        @if (room.price; as rate) { · {{ rate.currencyCode }} {{ rate.amount }} per room per night }
+                      </option>
+                    }
+                  </select>
+                </label>
+                <label class="booking-field">Check-in <input type="date" formControlName="checkInDate" [min]="today()" required /></label>
+                <label class="booking-field">Check-out <input type="date" formControlName="checkOutDate" [min]="hotelForm.controls.checkInDate.value || today()" required /></label>
+                <label class="booking-field">Rooms <input type="number" min="1" max="32767" formControlName="roomCount" required /></label>
+                <label class="booking-field">Adults <input type="number" min="1" max="32767" formControlName="adultCount" required /></label>
+                <label class="booking-field">Children <input type="number" min="0" max="32767" formControlName="childCount" required /></label>
+              </fieldset>
+            }
+            @case ('cars') {
+              <fieldset [formGroup]="carForm" class="grid gap-4 sm:grid-cols-2">
+                <legend class="mb-3 text-xl font-semibold">Pickup and trip details</legend>
+                <p class="text-sm sm:col-span-2">Times are in {{ state.settings.timezone }}.</p>
+                <label class="booking-field">Trip type
+                  <select formControlName="tripType">
+                    @for (trip of tripTypes; track trip.id) { <option [value]="trip.id">{{ trip.label }}</option> }
+                  </select>
+                </label>
+                <label class="booking-field">Passengers (up to {{ item.seats }}) <input type="number" min="1" [max]="item.seats" formControlName="passengerCount" required /></label>
+                <label class="booking-field">Pickup location <input maxlength="300" formControlName="pickupLocation" required /></label>
+                <label class="booking-field">Drop-off location <input maxlength="300" formControlName="dropoffLocation" required /></label>
+                <label class="booking-field">Pickup date and time <input type="datetime-local" formControlName="pickup" [min]="now()" required /></label>
+                @if (carForm.controls.tripType.value !== 'ONE_WAY') {
+                  <label class="booking-field">
+                    Return date and time {{ carForm.controls.tripType.value === 'LOCAL_SIGHTSEEING' ? '(optional)' : '' }}
+                    <input type="datetime-local" formControlName="returnTime" [min]="carForm.controls.pickup.value || now()"
+                      [attr.required]="carForm.controls.tripType.value === 'LOCAL_SIGHTSEEING' ? null : ''" />
+                  </label>
+                }
+              </fieldset>
+            }
+          }
+          <div class="grid gap-4" [formGroup]="extras">
+            <label class="booking-field">Additional requirements (optional)
+              <textarea rows="3" formControlName="requestNotes" maxlength="2000"></textarea>
+            </label>
+            <label class="flex items-start gap-2">
+              <input type="checkbox" formControlName="privacy" class="mt-1" required />
+              <span>I agree that the agency may use my details to handle this request. Read the <a class="text-link" routerLink="/privacy-policy">privacy policy</a>.</span>
+            </label>
+          </div>
+        </fieldset>
+        <div #formError tabindex="-1" aria-live="polite">
+          @if (error()) { <p class="booking-error">{{ error() }}</p> }
+          @if (ambiguous()) { <app-contact-action [settings]="state.settings" /> }
+        </div>
+        <button class="button-primary justify-self-start" type="submit" [disabled]="sending()">
+          {{ sending() ? 'Sending request…' : ambiguous() ? 'Retry the same request' : 'Send booking request' }}
+        </button>
+      </form>
+    </div>
+  } @else {
+    <div class="message-box" role="alert">
+      <h1>Booking request unavailable</h1>
+      <p>Check the catalogue to find an available listing.</p>
+      <a routerLink="/" class="text-link">Return to homepage</a>
+    </div>
+  }
+</section>

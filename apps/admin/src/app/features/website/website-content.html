@@ -1,0 +1,84 @@
+<app-page-header [title]="title">
+  <button class="admin-action" type="button" (click)="edit(null)" [disabled]="saving()">Add content</button>
+</app-page-header>
+@if (editing(); as editor) {
+  <form #editorForm class="site-content-panel mb-5" tabindex="-1" [formGroup]="form" (ngSubmit)="confirmSave(editorForm)">
+    <h2>{{ editor.record?.status === 'ARCHIVED' ? 'Archived content' : editor.record ? 'Edit content' : 'New content' }}</h2>
+    <fieldset class="site-content-fields" [disabled]="saving() || uploading() || editor.record?.status === 'ARCHIVED'">
+      @if (kind === 'faqs') {
+        <label class="site-content-field site-content-wide">Question <input maxlength="200" required formControlName="question" /></label>
+        <label class="site-content-field site-content-wide">Answer <textarea maxlength="2000" required rows="5" formControlName="answer"></textarea></label>
+      } @else {
+        <label class="site-content-field">Title <input [maxlength]="kind === 'benefits' ? 120 : 160" required formControlName="title" /></label>
+        @if (kind === 'banners') {
+          <label class="site-content-field">Subtitle <input maxlength="350" formControlName="subtitle" /></label>
+          <label class="site-content-field">Button label <input maxlength="60" formControlName="ctaLabel" /></label>
+          <label class="site-content-field">Button path <input maxlength="180" formControlName="ctaPath" placeholder="/packages or /hotels/hotel-slug" /></label>
+          <div class="site-content-preview site-content-wide">
+            @if (asset(); as image) { <img [src]="image.url" class="aspect-video w-full max-w-lg rounded object-cover" alt="Banner preview" /> }
+            <p class="mt-2 font-semibold">{{ form.controls.title.value }}</p>
+            <p>{{ form.controls.subtitle.value }}</p>
+            @if (form.controls.ctaLabel.value) { <p class="mt-2">{{ form.controls.ctaLabel.value }}</p> }
+            <button class="admin-action mt-3" type="button" (click)="picking.set(true)">Select or upload banner image</button>
+          </div>
+        } @else {
+          <label class="site-content-field">Description <textarea [maxlength]="kind === 'benefits' ? 350 : 600"
+            [required]="kind === 'benefits'" rows="3" formControlName="description"></textarea></label>
+          @if (kind === 'videos') {
+            <label class="site-content-field">YouTube URL <input type="url" maxlength="500" formControlName="youtubeUrl" required (input)="player.set(null)" /></label>
+            <label class="site-content-field">Video format <select formControlName="format">
+              <option value="">Detect from URL</option><option value="LANDSCAPE">Landscape</option><option value="SHORT">Vertical short</option>
+            </select></label>
+            <div class="site-content-wide">
+              <button class="admin-action" type="button" (click)="previewVideo()">Load video preview</button>
+              @if (player(); as url) {
+                <iframe class="mt-3 aspect-video w-full max-w-xl rounded" [src]="url" title="YouTube video preview"
+                  allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+              }
+            </div>
+          } @else {
+            <label class="site-content-field">Icon <select formControlName="icon">
+              <option value="compass">Compass</option><option value="map">Map</option><option value="calendar">Calendar</option><option value="car">Car</option>
+            </select></label>
+          }
+        }
+      }
+      <label class="site-content-field">Display order <input type="number" min="0" max="9999" step="1" required formControlName="position" /></label>
+      <label class="site-content-field">Publication status
+        <select formControlName="status"><option value="DRAFT">Draft / Withdrawn</option><option value="PUBLISHED">Published</option>
+          @if (editor.record) { <option value="ARCHIVED">Archived</option> }</select>
+      </label>
+      @if (editor.record?.status !== 'ARCHIVED') {
+        <button class="admin-action" type="submit" [disabled]="form.invalid">{{ saving() ? 'Saving…' : 'Save content' }}</button>
+      }
+    </fieldset>
+    <button class="admin-action justify-self-start" type="button" [disabled]="saving() || uploading()" (click)="editing.set(null)">Close editor</button>
+    @if (saveError()) { <p role="alert">{{ saveError() }}</p> }
+  </form>
+}
+@if (loadError()) { <app-error-state [message]="loadError()" [canRetry]="true" (retry)="load()" /> }
+@else if (rows(); as page) {
+  @if (!page.items.length) { <app-empty-state title="No content yet" description="Add content to begin." /> }
+  @else {
+    <section class="site-content-panel">
+      <ul>
+        @for (row of page.items; track row.id) {
+          <li class="site-content-row"><strong>{{ row.title || row.question }}</strong>
+            <span>Order {{ row.position }}</span><app-status-badge [status]="row.status" />
+            <button class="admin-action" type="button" [disabled]="saving()" (click)="edit(row)">{{ row.status === 'ARCHIVED' ? 'View' : 'Edit' }}</button>
+          </li>
+        }
+      </ul>
+      @if (page.total > page.pageSize) {
+        <p-paginator [rows]="page.pageSize" [first]="(page.page - 1) * page.pageSize" [totalRecords]="page.total" (onPageChange)="paginate($event)" />
+      }
+    </section>
+  }
+} @else { <app-loading-state label="Loading website content" /> }
+<p-dialog header="Select a banner image" [visible]="picking()" (visibleChange)="picking.set($event)" [modal]="true"
+  [closable]="!uploading()" [closeOnEscape]="!uploading()" [style]="{ width: 'min(92vw, 55rem)' }">
+  @if (picking()) {
+    <app-media-uploader (uploaded)="pick($event)" (uploading)="uploading.set($event)" />
+    <app-media-browser [picker]="true" (picked)="pick($event)" />
+  }
+</p-dialog>

@@ -16,3 +16,8 @@ export const guestGuard: CanActivateFn = () => {
     .restore()
     .pipe(map((admin) => !admin || router.createUrlTree(['/dashboard'])));
 };
+
+export const ownerGuard: CanActivateFn = () => {
+  const router = inject(Router);
+  return inject(AuthService).restore().pipe(map(admin => admin?.role === 'OWNER' || router.createUrlTree(['/dashboard'])));
+};

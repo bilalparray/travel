@@ -1,0 +1,65 @@
+<section class="agency-page">
+  <app-page-header title="Agency settings" />
+  @if (loadError()) {
+    <app-error-state [message]="loadError()" [canRetry]="true" (retry)="load()" />
+  } @else if (settings(); as row) {
+    <form [formGroup]="form" (ngSubmit)="save()">
+      <fieldset class="agency-page" [disabled]="saving() || uploading()">
+        <section class="agency-panel">
+          <h2>General</h2>
+          <div class="agency-fields">
+            <label>Agency name <input formControlName="name" maxlength="120" /></label>
+            <label>Full agency name <input formControlName="fullName" maxlength="200" /></label>
+            <label class="agency-wide">Tagline <input formControlName="tagline" maxlength="250" /></label>
+          </div>
+        </section>
+        <section class="agency-panel">
+          <h2>Branding</h2>
+          @if (preview(); as url) { <img [src]="url" alt="Agency logo preview" class="mb-4 h-24 max-w-full object-contain" /> }
+          <div class="agency-actions">
+            <button class="admin-action" type="button" (click)="picking.set(true)">Select or upload logo</button>
+            @if (preview()) { <button class="admin-action" type="button" (click)="select(null)">Remove logo</button> }
+          </div>
+        </section>
+        <section class="agency-panel">
+          <h2>Contact information</h2>
+          <div class="agency-fields">
+            <label>Business phone <input type="tel" formControlName="phone" maxlength="64" placeholder="+ Country code and number" /></label>
+            <label>WhatsApp <input type="tel" formControlName="whatsapp" maxlength="64" placeholder="+ Country code and number" /></label>
+            <label>Business email <input type="email" formControlName="email" maxlength="254" /></label>
+            <label class="agency-wide">Office address <textarea formControlName="address" rows="3" maxlength="2000"></textarea></label>
+          </div>
+        </section>
+        <section class="agency-panel">
+          <h2>Website and social media</h2>
+          <div class="agency-fields">
+            <label>Website <input type="url" formControlName="websiteUrl" maxlength="2048" /></label>
+            <label>Facebook <input type="url" formControlName="facebookUrl" maxlength="2048" /></label>
+            <label>Instagram <input type="url" formControlName="instagramUrl" maxlength="2048" /></label>
+            <label>YouTube <input type="url" formControlName="youtubeUrl" maxlength="2048" /></label>
+          </div>
+        </section>
+        <section class="agency-panel">
+          <h2>Preferences</h2>
+          <div class="agency-fields">
+            <label>Default currency <input readonly [value]="row.defaultCurrency" /></label>
+            <label>Agency timezone <input readonly [value]="row.defaultTimezone" /></label>
+          </div>
+        </section>
+        @if (form.invalid && form.touched) { <p role="alert" class="agency-error">Check the highlighted fields and the email format.</p> }
+        @if (saveError()) { <p role="alert" class="agency-error">{{ saveError() }}</p> }
+        <div class="agency-actions">
+          <button class="admin-action" type="submit" [disabled]="form.pristine && !logoChange()">{{ saving() ? 'Saving…' : 'Save settings' }}</button>
+          <button class="admin-action" type="button" (click)="load()">Reload</button>
+        </div>
+      </fieldset>
+    </form>
+    <p-dialog header="Select agency logo" [visible]="picking()" (visibleChange)="picking.set($event)"
+      [modal]="true" [closable]="!uploading()" [closeOnEscape]="!uploading()" [style]="{ width: 'min(92vw, 55rem)' }">
+      @if (picking()) {
+        <app-media-uploader (uploaded)="select($event)" (uploading)="uploading.set($event)" />
+        <app-media-browser [picker]="true" (picked)="select($event)" />
+      }
+    </p-dialog>
+  } @else { <app-loading-state label="Loading settings" /> }
+</section>

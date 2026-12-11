@@ -1,24 +1,38 @@
 import {
   BookingStatus,
+  BookingSource,
+  BookingType,
+  CATALOGUE_PRICE_PATTERN,
+  normalizeCustomerPhone,
+  type BookingRequestDetails,
+  type PublicBookingDetails,
   CarTripType,
   type ConfirmedBookingDetailsV1,
   type PublicBookingContact,
 } from '@tuktuk/shared';
 import { z } from 'zod';
 
-const optionalEmail = z.preprocess(
+export const optionalEmail = z.preprocess(
   (value) => (typeof value === 'string' && !value.trim() ? undefined : value),
   z.string().trim().toLowerCase().pipe(z.email().max(254)).optional(),
 );
 
-export const publicBookingContactSchema = z.strictObject({
-  name: z.string().trim().min(1).max(180),
-  phone: z
-    .string()
+export const phone = z
+    .string().max(64)
     .transform((value) => value.replace(/[\s().-]/g, ''))
     .pipe(
       z.string().regex(/^\+[1-9][0-9]{7,14}$/, 'Use an international number with a country code.'),
-    ),
+    );
+export const contactName = z.string().trim().min(1).max(180);
+export const customerPhone = z.string().max(64).transform(normalizeCustomerPhone)
+  .pipe(z.string({ error: 'Enter a valid mobile number.' }));
+export const bookingTrackingSchema = z.strictObject({
+  reference: z.string().trim().max(24).toUpperCase().regex(/^[A-Z0-9-]{8,24}$/),
+  phone: customerPhone,
+});
+export const publicBookingContactSchema = z.strictObject({
+  name: contactName,
+  phone: customerPhone,
   email: optionalEmail,
 }) satisfies z.ZodType<PublicBookingContact>;
 
@@ -50,42 +64,35 @@ const ianaTimezone = z
     }
   }, 'Use a valid IANA timezone.');
 
-export const confirmedBookingDetailsSchema = z
-  .discriminatedUnion('type', [
-    z.strictObject({
-      version: z.literal(1),
+const packageFields = {
       type: z.literal('PACKAGE'),
       packageId: z.uuid(),
       departureDate: z.iso.date(),
       adultCount: positiveCount,
       childCount,
-    }),
-    z.strictObject({
-      version: z.literal(1),
+};
+const hotelFields = {
       type: z.literal('HOTEL'),
       hotelId: z.uuid(),
       roomCategoryId: z.uuid().optional(),
-      roomCategoryName: z.string().trim().min(1).max(180).optional(),
       checkInDate: z.iso.date(),
       checkOutDate: z.iso.date(),
       roomCount: positiveCount,
       adultCount: positiveCount,
       childCount,
-    }),
-    z.strictObject({
-      version: z.literal(1),
+};
+const carFields = {
       type: z.literal('CAR'),
       carId: z.uuid(),
       tripType: z.enum(CarTripType),
       pickupAt: utcTimestamp,
       returnAt: utcTimestamp.nullish(),
       travelTimezone: ianaTimezone,
-      pickupLocation: z.string().trim().min(1),
-      dropoffLocation: z.string().trim().min(1),
+      pickupLocation: z.string().trim().min(1).max(300),
+      dropoffLocation: z.string().trim().min(1).max(300),
       passengerCount: positiveCount,
-    }),
-  ])
-  .superRefine((details, context) => {
+};
+function validateDates(details: BookingRequestDetails | PublicBookingDetails, context: z.RefinementCtx) {
     if (details.type === 'HOTEL' && details.checkOutDate <= details.checkInDate) {
       context.addIssue({
         code: 'custom',
@@ -107,4 +114,63 @@ export const confirmedBookingDetailsSchema = z
         message: 'Return time does not match the trip type or pickup time.',
       });
     }
-  }) satisfies z.ZodType<ConfirmedBookingDetailsV1>;
+}
+
+export const bookingRequestDetailsSchema = z.discriminatedUnion('type', [
+  z.strictObject(packageFields), z.strictObject(hotelFields), z.strictObject(carFields),
+]).superRefine(validateDates);
+
+export const confirmedBookingDetailsSchema = z.discriminatedUnion('type', [
+  z.strictObject({ ...packageFields, version: z.literal(1) }),
+  z.strictObject({ ...hotelFields, version: z.literal(1),
+    roomCategoryName: z.string().trim().min(1).max(180).optional() }),
+  z.strictObject({ ...carFields, version: z.literal(1) }),
+]).superRefine(validateDates) satisfies z.ZodType<ConfirmedBookingDetailsV1>;
+
+const requestFields = {
+  requestNotes: z.string().trim().max(2000).optional(),
+};
+const slug = z.string().max(160).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+export const publicBookingSchema = z.strictObject({
+  ...requestFields, contact: publicBookingContactSchema,
+  details: z.discriminatedUnion('type', [
+    z.strictObject(packageFields).omit({ packageId: true }).extend({ slug }),
+    z.strictObject(hotelFields).omit({ hotelId: true, roomCategoryId: true }).extend({ slug, roomSlug: slug.optional() }),
+    z.strictObject(carFields).omit({ carId: true }).extend({ slug }),
+  ]).superRefine(validateDates),
+});
+export const adminBookingSchema = z.strictObject({
+  ...requestFields,
+  details: bookingRequestDetailsSchema,
+  source: z.enum(BookingSource).exclude(['WEBSITE']),
+  existingCustomerId: z.uuid().optional(),
+  contact: z.strictObject({ name: contactName, phone: phone.optional(), email: optionalEmail })
+    .refine((contact) => Boolean(contact.phone || contact.email), 'Provide a phone number or email.'),
+});
+
+export const bookingUpdateSchema = z.strictObject({
+  updatedAt: utcTimestamp, internalAdminNotes: z.string().trim().max(4000).nullable(),
+});
+export const bookingTransitionSchema = bookingStatusChangeSchema.safeExtend({
+  updatedAt: utcTimestamp,
+  toStatus: z.enum(BookingStatus).exclude(['PENDING', 'CONFIRMED']),
+});
+export const bookingConfirmSchema = z.strictObject({
+  updatedAt: utcTimestamp,
+  agreed: z.strictObject({
+    amount: z.string().regex(CATALOGUE_PRICE_PATTERN),
+    currencyCode: z.string().regex(/^[A-Z]{3}$/),
+  }),
+  details: confirmedBookingDetailsSchema,
+});
+export const bookingFiltersSchema = z.strictObject({
+  search: z.string().trim().max(180).optional(),
+  type: z.enum(BookingType).optional(),
+  status: z.enum(BookingStatus).optional(),
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
+  page: z.coerce.number().int().min(1).max(10000).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+  sort: z.enum(['createdAt', 'reference', 'status']).default('createdAt'),
+  direction: z.enum(['asc', 'desc']).default('desc'),
+}).refine(({ from, to }) => !from || !to || from <= to, 'End date must follow start date.');

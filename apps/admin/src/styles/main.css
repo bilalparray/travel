@@ -327,6 +327,20 @@ body:has(.admin-drawer[open]) {
   text-decoration: underline;
   color: var(--admin-accent);
 }
+.admin-input {
+  min-width: 0;
+  border: 1px solid var(--p-form-field-border-color);
+  border-radius: var(--p-form-field-border-radius);
+  background: var(--p-form-field-background);
+  color: var(--p-form-field-color);
+  padding: .55rem .65rem;
+}
+
+.admin-input:focus-visible {
+  outline: 2px solid var(--p-primary-color);
+  outline-offset: 2px;
+}
+
 .admin-action {
   display: inline-flex;
   align-items: center;

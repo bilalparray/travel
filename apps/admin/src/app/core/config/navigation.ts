@@ -23,11 +23,22 @@ export const navigation: readonly { label: string; links: readonly AdminLink[] }
     label: 'Operations',
     links: [
       { path: 'bookings', label: 'Bookings', icon: 'pi-calendar' },
-      { path: 'inquiries', label: 'Inquiries', icon: 'pi-inbox' },
-      { path: 'customers', label: 'Customers', icon: 'pi-users' },
+      { path: 'inquiries', label: 'Inquiries', icon: 'pi-inbox', roles: ['OWNER'] },
+      { path: 'customers', label: 'Customers', icon: 'pi-users', roles: ['OWNER'] },
     ],
   },
-  { label: 'Administration', links: [{ path: 'settings', label: 'Settings', icon: 'pi-cog' }] },
+  {
+    label: 'Website Content',
+    links: [
+      { path: 'website/homepage', label: 'Homepage settings', icon: 'pi-globe', roles: ['OWNER'] },
+      { path: 'website/banners', label: 'Hero banners', icon: 'pi-image', roles: ['OWNER'] },
+      { path: 'website/videos', label: 'Travel videos', icon: 'pi-video', roles: ['OWNER'] },
+      { path: 'website/gallery', label: 'Homepage gallery', icon: 'pi-images', roles: ['OWNER'] },
+      { path: 'website/benefits', label: 'Agency benefits', icon: 'pi-star', roles: ['OWNER'] },
+      { path: 'website/faqs', label: 'FAQs', icon: 'pi-question-circle', roles: ['OWNER'] },
+    ],
+  },
+  { label: 'Administration', links: [{ path: 'settings', label: 'Settings', icon: 'pi-cog', roles: ['OWNER'] }] },
 ];
 
 export function visibleNavigation(role: CurrentAdmin['role'] | undefined) {

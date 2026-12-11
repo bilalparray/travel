@@ -1,0 +1,148 @@
+@let page = view();
+<div class="page-intro">
+  <div class="site-container">
+    <app-breadcrumbs [current]="labels[page.kind]" />
+    <h1>{{ labels[page.kind] }}</h1>
+    <p>{{ descriptions[page.kind] }}</p>
+  </div>
+</div>
+<div class="site-container grid gap-7 py-8 md:py-12">
+  @if (page.result.data; as result) {
+    <form
+      class="catalogue-filters"
+      aria-label="Filter catalogue"
+      (submit)="$event.preventDefault(); setFilter('search', search.value.trim())"
+    >
+      <label
+        >Search
+        <input
+          type="search"
+          maxlength="120"
+          [formControl]="search"
+          [placeholder]="'Search ' + labels[page.kind].toLowerCase()"
+      /></label>
+      @if (result.destinations; as destinations) {
+        <label
+          >Destination
+          <select #destination (change)="setFilter('destination', destination.value)">
+            <option value="" [selected]="!page.params['destination']">All destinations</option>
+            @for (item of destinations; track item.slug) {
+              <option [value]="item.slug" [selected]="page.params['destination'] === item.slug">
+                {{ item.name }}
+              </option>
+            }
+          </select>
+        </label>
+      }
+      @if (page.kind !== 'destinations') {
+        <label
+          >{{ page.kind === 'hotels' ? 'Classification' : 'Category' }}
+          <select #category (change)="setFilter('category', category.value)">
+            <option value="" [selected]="!page.params['category']">All categories</option>
+            @if (page.kind === 'cars') {
+              @for (item of result.categories ?? []; track item.code) {
+                <option [value]="item.code" [selected]="page.params['category'] === item.code">
+                  {{ item.name }}
+                </option>
+              }
+            } @else {
+              @for (
+                item of page.kind === 'hotels' ? hotelCategories : packageCategories;
+                track item
+              ) {
+                <option [value]="item" [selected]="page.params['category'] === item">
+                  {{ label(item) }}
+                </option>
+              }
+            }
+          </select>
+        </label>
+      }
+      @if (page.kind === 'packages') {
+        <label
+          >Maximum nights
+          <input
+            type="number"
+            min="0"
+            max="32767"
+            step="1"
+            #nights
+            [value]="page.params['maxNights'] ?? ''"
+            (change)="nights.validity.valid && setFilter('maxNights', nights.value)"
+          />
+        </label>
+      }
+      @if (page.kind === 'cars') {
+        <label
+          >Minimum passenger seats
+          <input
+            type="number"
+            min="1"
+            max="32767"
+            step="1"
+            #seats
+            [value]="page.params['minSeats'] ?? ''"
+            (change)="seats.validity.valid && setFilter('minSeats', seats.value)"
+          />
+        </label>
+      }
+      <label
+        >Sort
+        <select #sort (change)="setFilter('sort', sort.value)">
+          <option value="" [selected]="!page.params['sort']">
+            {{ page.kind === 'destinations' ? 'Recommended' : 'Featured first' }}
+          </option>
+          <option value="name" [selected]="page.params['sort'] === 'name'">Name</option>
+          <option value="newest" [selected]="page.params['sort'] === 'newest'">
+            Recently published
+          </option>
+        </select>
+      </label>
+      <button class="sr-only" type="submit">Search catalogue</button>
+    </form>
+    @if (result.items.length) {
+      <h2 class="sr-only">Catalogue results</h2>
+      <p aria-live="polite" class="text-sm text-muted">
+        {{ result.total }} {{ result.total === 1 ? 'result' : 'results' }}
+      </p>
+      <app-card-grid [items]="result.items" [eagerFirst]="true" />
+    } @else {
+      <div class="message-box">
+        <h2>No results found</h2>
+        <p>Try a different search or clear the filters.</p>
+        <a class="text-link mt-4 inline-block" [routerLink]="['/', page.kind]">Clear all filters</a>
+      </div>
+    }
+    @if (result.totalPages > 1 || result.page > 1) {
+      <nav aria-label="Pagination" class="flex flex-wrap items-center justify-center gap-4">
+        @if (result.page > 1) {
+          <a
+            class="button-outline"
+            [routerLink]="[]"
+            [queryParams]="{ page: result.page > result.totalPages ? null : result.page - 1 }"
+            queryParamsHandling="merge"
+            >Previous</a
+          >
+        }
+        @if (result.totalPages) {
+          <span class="text-sm">Page {{ result.page }} of {{ result.totalPages }}</span>
+        }
+        @if (result.page < result.totalPages) {
+          <a
+            class="button-outline"
+            [routerLink]="[]"
+            [queryParams]="{ page: result.page + 1 }"
+            queryParamsHandling="merge"
+            >Next</a
+          >
+        }
+      </nav>
+    }
+  } @else {
+    <div class="message-box" role="alert">
+      <h2>The catalogue is temporarily unavailable</h2>
+      <p>Please try again shortly.</p>
+      <a class="text-link mt-4 inline-block" [href]="'/' + page.kind">Reload listing</a>
+    </div>
+  }
+</div>

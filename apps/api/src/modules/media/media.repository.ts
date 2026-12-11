@@ -10,7 +10,7 @@ export const assetFields = {
   defaultAltText: true,
   createdAt: true,
   updatedAt: true,
-  _count: { select: { galleryItems: true, agencySettings: true } },
+  _count: { select: { galleryItems: true, agencySettings: true, homepageBanners: true } },
 } as const satisfies Prisma.MediaAssetSelect;
 
 export function mediaDetails({
@@ -31,7 +31,7 @@ export function mediaDetails({
     width,
     height,
     defaultAltText,
-    used: _count.galleryItems > 0 || _count.agencySettings > 0,
+    used: _count.galleryItems > 0 || _count.agencySettings > 0 || _count.homepageBanners > 0,
     createdAt: createdAt.toISOString(),
     updatedAt: updatedAt.toISOString(),
   };
@@ -66,10 +66,10 @@ export function createMediaRepository(prisma: PrismaClient) {
               ]
             : []),
           ...(usage === 'used'
-            ? [{ OR: [{ galleryItems: { some: {} } }, { agencySettings: { some: {} } }] }]
+            ? [{ OR: [{ galleryItems: { some: {} } }, { agencySettings: { some: {} } }, { homepageBanners: { some: {} } }] }]
             : []),
           ...(usage === 'unused'
-            ? [{ galleryItems: { none: {} }, agencySettings: { none: {} } }]
+            ? [{ galleryItems: { none: {} }, agencySettings: { none: {} }, homepageBanners: { none: {} } }]
             : []),
         ],
       };

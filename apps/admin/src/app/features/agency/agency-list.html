@@ -1,0 +1,54 @@
+<section class="agency-page">
+  <app-page-header [title]="title">
+    @if (isInquiry) { <a class="admin-action" routerLink="new">Create inquiry</a> }
+  </app-page-header>
+  <form class="agency-panel agency-fields" [formGroup]="filters" (ngSubmit)="apply()">
+    <label>Search <input type="search" maxlength="180" formControlName="search" placeholder="Name, phone or email" /></label>
+    @if (isInquiry) {
+      <label>Status
+        <select formControlName="status"><option value="">All statuses</option><option>NEW</option><option>CONTACTED</option><option>CLOSED</option></select>
+      </label>
+      <label>From date (UTC) <input type="date" formControlName="from" /></label>
+      <label>Through date (UTC) <input type="date" formControlName="to" /></label>
+    }
+    <label>Sort by
+      <select formControlName="sort">
+        <option value="createdAt">Created date</option>
+        @if (isInquiry) { <option value="contactName">Name</option><option value="status">Status</option> }
+        @else { <option value="fullName">Name</option><option value="email">Email</option><option value="phone">Phone</option> }
+      </select>
+    </label>
+    <label>Sort direction
+      <select formControlName="direction"><option value="desc">Descending</option><option value="asc">Ascending</option></select>
+    </label>
+    <button class="admin-action" type="submit">Apply filters</button>
+  </form>
+  @let view = result();
+  @switch (view.kind) {
+    @case ('loading') { <app-loading-state label="Loading records" mode="table" /> }
+    @case ('error') { <app-error-state [message]="view.message" [canRetry]="true" (retry)="retry()" /> }
+    @case ('ready') {
+      @if (!view.data.items.length) { <app-empty-state title="No records found" description="Try changing the filters." /> }
+      @else {
+        <ul class="agency-records agency-panel">
+          @for (row of view.data.items; track row.id) {
+            <li class="agency-record">
+              @if ('status' in row) {
+                <div><a [routerLink]="[row.id]">{{ row.subject || 'General inquiry' }}</a><p>{{ row.contactName || 'Contact unavailable' }}</p></div>
+                <app-status-badge [status]="row.status" />
+              } @else {
+                <div><a [routerLink]="[row.id]">{{ row.fullName || 'Name unavailable' }}</a><p>{{ row.email || row.phone }}</p></div>
+                @if (row.anonymizedAt || row.archivedAt) { <span class="agency-status">{{ row.anonymizedAt ? 'Anonymized' : 'Archived' }}</span> }
+              }
+              <time [attr.datetime]="row.createdAt">{{ row.createdAt | date: 'mediumDate' }}</time>
+            </li>
+          }
+        </ul>
+      }
+      @if (view.data.total > view.data.pageSize || view.data.page > 1) {
+        <p-paginator [rows]="view.data.pageSize" [first]="(view.data.page - 1) * view.data.pageSize"
+          [totalRecords]="view.data.total" [pageLinkSize]="3" (onPageChange)="paginate($event)" />
+      }
+    }
+  }
+</section>

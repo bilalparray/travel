@@ -85,6 +85,9 @@
         },
         "serve": {
           "builder": "@angular/build:dev-server",
+          "options": {
+            "prebundle": { "exclude": ["@tuktuk/shared"] }
+          },
           "configurations": {
             "production": {
               "buildTarget": "website:build:production"

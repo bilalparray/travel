@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { ConfirmationService, MessageService } from 'primeng/api';
 
-export function apiErrorMessage(error: unknown, fallback: string): string {
+export function apiErrorMessage(error: unknown, fallback = 'The request failed. Please try again.'): string {
   if (!(error instanceof HttpErrorResponse) || error.status >= 500) return fallback;
   const message: unknown = error.error?.error?.message;
   return typeof message === 'string' && message.trim() ? message : fallback;

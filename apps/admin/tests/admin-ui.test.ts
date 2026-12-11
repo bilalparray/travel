@@ -5,7 +5,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { BookingStatus, InquiryStatus, PublicationStatus } from '@tuktuk/shared';
 import { routes } from '../src/app/app.routes';
 import { navigation, visibleNavigation } from '../src/app/core/config/navigation';
-import { authGuard, guestGuard } from '../src/app/core/guards/auth.guards';
+import { authGuard, guestGuard, ownerGuard } from '../src/app/core/guards/auth.guards';
 import { apiErrorMessage } from '../src/app/shared/ui/admin-feedback';
 import { statusPresentation } from '../src/app/shared/ui/status-badge';
 
@@ -23,10 +23,15 @@ test('every navigation target is lazy and lives under the guarded shell', () => 
   assert.equal(shell.children?.at(-1)?.data?.['missing'], true);
 });
 
-test('all current roles receive the configured navigation groups', () => {
-  for (const role of ['OWNER', 'MANAGER', 'AGENT'] as const) {
-    assert.deepEqual(visibleNavigation(role), navigation);
+test('personal information and settings routes are restricted to owners', () => {
+  const restricted = ['inquiries', 'customers', 'settings'];
+  assert.deepEqual(visibleNavigation('OWNER'), navigation);
+  for (const role of ['MANAGER', 'AGENT'] as const) {
+    const paths = visibleNavigation(role).flatMap(group => group.links.map(link => link.path));
+    assert.ok(restricted.every(path => !paths.includes(path)));
   }
+  const children = routes[1].children ?? [];
+  assert.ok(restricted.every(path => children.find(route => route.path === path)?.canActivate?.includes(ownerGuard)));
 });
 
 test('every shared publication, booking, and inquiry status has a readable badge', () => {

@@ -1,0 +1,67 @@
+<app-page-header title="Bookings" description="Review incoming booking requests and manage confirmed arrangements.">
+  <a routerLink="new" class="admin-action">New booking</a>
+</app-page-header>
+<section class="admin-panel p-4">
+  <form [formGroup]="form" class="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3" (submit)="$event.preventDefault()">
+    <label class="grid gap-1">Search <input class="admin-input w-full" type="search" formControlName="search" maxlength="180" placeholder="Reference, name, email or phone" /></label>
+    <label class="grid gap-1">Service <select aria-label="Service" class="admin-input w-full" formControlName="type" (change)="navigate(1)">
+      <option value="">All services</option>
+      @for (type of types; track type) { <option [value]="type">{{ type }}</option> }
+    </select></label>
+    <label class="grid gap-1">Status <select aria-label="Status" class="admin-input w-full" formControlName="status" (change)="navigate(1)">
+      <option value="">All statuses</option>
+      @for (status of statuses; track status) { <option [value]="status">{{ status }}</option> }
+    </select></label>
+    <label class="grid gap-1">Created from <input class="admin-input w-full" type="date" formControlName="from" (change)="navigate(1)" /></label>
+    <label class="grid gap-1">Created through <input class="admin-input w-full" type="date" formControlName="to" (change)="navigate(1)" /></label>
+    <label class="grid gap-1">Sort by <select aria-label="Sort by" class="admin-input w-full" formControlName="order" (change)="navigate(1)">
+      <option value="createdAt:desc">Newest first</option><option value="createdAt:asc">Oldest first</option>
+      <option value="reference:asc">Reference</option><option value="status:asc">Status</option>
+    </select></label>
+  </form>
+  @if (loading()) {
+    <app-loading-state mode="table" label="Loading bookings" />
+  } @else if (error()) {
+    <app-error-state [message]="error()" [canRetry]="true" (retry)="retry()" />
+  } @else if (page(); as data) {
+    @if (!data.items.length) {
+      <app-empty-state title="No bookings found" description="Change your filters or add a booking request." />
+    } @else {
+      <div class="hidden lg:block">
+        <p-table [value]="data.items" dataKey="id" [tableStyle]="{ 'table-layout': 'fixed', width: '100%', 'overflow-wrap': 'anywhere' }">
+          <ng-template #header><tr><th>Reference</th><th>Customer</th><th>Service</th><th>Travel</th><th>Status</th><th>Amount</th><th>Created</th></tr></ng-template>
+          <ng-template #body let-row><tr>
+            <td><a class="underline" [routerLink]="[row.id]">{{ row.reference }}</a></td>
+            <td>{{ row.customerName || 'Redacted' }}</td>
+            <td>{{ row.serviceName }} <small class="block">{{ row.type }}</small></td>
+            <td>{{ row.travelStart.slice(0, 10) }}@if (row.travelEnd) { <br />{{ row.travelEnd.slice(0, 10) }} }</td>
+            <td><app-status-badge [status]="row.status" /></td>
+            <td>{{ row.currencyCode }} {{ row.agreedAmount ?? row.estimatedAmount ?? '—' }}</td>
+            <td>{{ row.createdAt | date:'mediumDate':'UTC' }}</td>
+          </tr></ng-template>
+        </p-table>
+      </div>
+      <ul class="grid gap-3 lg:hidden">
+        @for (row of data.items; track row.id) {
+          <li class="admin-panel grid gap-2 p-4 break-words">
+            <div class="flex flex-wrap justify-between gap-2">
+              <a class="underline font-semibold" [routerLink]="[row.id]">{{ row.reference }}</a>
+              <app-status-badge [status]="row.status" />
+            </div>
+            <p>{{ row.serviceName }} · {{ row.type }}</p>
+            <p>{{ row.customerName || 'Redacted' }} · {{ row.travelStart.slice(0, 10) }}
+              @if (row.travelEnd) { – {{ row.travelEnd.slice(0, 10) }} }</p>
+            <p>{{ row.currencyCode }} {{ row.agreedAmount ?? row.estimatedAmount ?? '—' }} · Received {{ row.createdAt | date:'mediumDate':'UTC' }}</p>
+          </li>
+        }
+      </ul>
+    }
+    @if (data.total || data.page > 1) {
+      <nav class="mt-4 flex flex-wrap items-center gap-3" aria-label="Booking pages">
+        <button class="admin-action" type="button" [disabled]="data.page <= 1" (click)="navigate(data.page - 1)">Previous</button>
+        <span>Page {{ data.page }} · {{ data.total }} bookings</span>
+        <button class="admin-action" type="button" [disabled]="data.page * data.pageSize >= data.total" (click)="navigate(data.page + 1)">Next</button>
+      </nav>
+    }
+  }
+</section>

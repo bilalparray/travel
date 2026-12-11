@@ -1,0 +1,139 @@
+@if (loading()) {
+  <app-loading-state label="Loading booking" />
+} @else if (error()) {
+  <app-error-state [message]="error()" [canRetry]="true" (retry)="reload()" />
+} @else if (booking(); as record) {
+  <app-page-header [title]="record.reference" [description]="record.serviceName">
+    <a class="admin-action" routerLink="/bookings">Back to bookings</a>
+    <button class="admin-action" type="button" [disabled]="saving()" (click)="reload()">Reload</button>
+  </app-page-header>
+  <div class="grid gap-4 lg:grid-cols-2">
+    <section class="admin-panel grid content-start gap-3 p-4">
+      <h2>Overview</h2>
+      <app-status-badge [status]="record.status" />
+      <p>{{ record.type }} · {{ record.source.replaceAll('_', ' ') }}</p>
+      <p>Received {{ record.createdAt | date:'medium':'UTC' }} UTC</p>
+      <dl class="grid grid-cols-2 gap-2">
+        <dt>Original estimate</dt><dd>{{ record.estimatedAmount ? record.currencyCode + ' ' + record.estimatedAmount : 'Unavailable' }}</dd>
+        <dt>Agreed amount</dt><dd>{{ record.agreedAmount ? record.currencyCode + ' ' + record.agreedAmount : 'Awaiting agreement' }}</dd>
+        @if (record.confirmedAt) {
+          <dt>Confirmed by</dt><dd>{{ record.confirmedBy }}</dd>
+          <dt>Confirmed on</dt><dd>{{ record.confirmedAt | date:'medium':'UTC' }} UTC</dd>
+        }
+      </dl>
+    </section>
+    <section class="admin-panel grid content-start gap-3 p-4 break-words">
+      <h2>Customer contact</h2>
+      <p>{{ record.contact.name || 'Contact redacted' }}</p>
+      @if (record.contact.phone; as phone) {
+        <a class="underline" [href]="'tel:' + phone">{{ phone }}</a>
+        <a class="underline" [href]="'https://wa.me/' + phone.slice(1)" target="_blank" rel="noopener noreferrer">Open WhatsApp</a>
+      }
+      @if (record.contact.email; as email) {
+        <a class="underline" [href]="'mailto:' + email">{{ email }}</a>
+      }
+    </section>
+    <section class="admin-panel grid content-start gap-3 p-4 break-words">
+      <h2>Original request</h2>
+      <ng-container *ngTemplateOutlet="travel; context: { $implicit: record.original }" />
+      @if (record.requestNotes) { <p class="whitespace-pre-wrap">{{ record.requestNotes }}</p> }
+      <h3 class="font-semibold">Catalogue at submission</h3>
+      <p>{{ record.catalogue.name }} · {{ record.catalogue.slug }}</p>
+      @if (record.catalogue.description) { <p class="whitespace-pre-wrap">{{ record.catalogue.description }}</p> }
+      @if (record.catalogue.durationNights; as nights) { <p>{{ nights }} nights</p> }
+      @if (record.catalogue.seats; as seats) { <p>{{ seats }} passenger seats</p> }
+      @if (record.catalogue.room; as room) { <p>{{ room.name }} · {{ room.maxGuests }} guests per room</p> }
+      @if (record.catalogue.cataloguePrice; as rate) {
+        <p>{{ rate.currencyCode }} {{ rate.amount }} · {{ rate.basis.replaceAll('_', ' ').toLowerCase() }}</p>
+        @if (record.catalogue.catalogueDiscountedPrice; as discount) { <p>Discounted rate · {{ rate.currencyCode }} {{ discount }}</p> }
+      } @else { <p>Price on request</p> }
+    </section>
+    @if (record.confirmedDetails; as details) {
+      <section class="admin-panel grid content-start gap-3 p-4 break-words">
+        <h2>Confirmed arrangements</h2>
+        <ng-container *ngTemplateOutlet="travel; context: { $implicit: details }" />
+        @if (details.type === 'HOTEL' && details.roomCategoryName) { <p>Assigned room category · {{ details.roomCategoryName }}</p> }
+      </section>
+    }
+    <section class="admin-panel grid content-start gap-3 p-4 break-words">
+      <h2>Status history</h2>
+      <ol class="grid gap-3 border-s ps-4">
+        @for (event of record.history; track event.sequence) {
+          <li class="grid gap-1">
+            <app-status-badge [status]="event.toStatus" />
+            <p>{{ event.createdAt | date:'medium':'UTC' }} UTC · {{ event.actor || 'Website request' }}</p>
+            @if (event.reason) { <p>{{ event.reason }}</p> }
+          </li>
+        }
+      </ol>
+    </section>
+    <section class="admin-panel grid content-start gap-3 p-4">
+      <h2>Internal notes</h2>
+      @if (actions(record).length) {
+        <label class="grid gap-2">Staff notes<textarea class="admin-input w-full" rows="4" maxlength="4000" [formControl]="notes"></textarea></label>
+        <button class="admin-action justify-self-start" type="button" [disabled]="saving() || notes.pristine || notes.invalid" (click)="saveNotes(record)">Save notes</button>
+      } @else {
+        <p class="whitespace-pre-wrap break-words">{{ record.internalAdminNotes || 'No notes' }}</p>
+      }
+    </section>
+    @if (actions(record).length) {
+      <section class="admin-panel grid gap-3 p-4 lg:col-span-2">
+        <h2>Booking actions</h2>
+        @if (actions(record).includes('REJECTED') || actions(record).includes('CANCELLED')) {
+          <label class="grid max-w-sm gap-2">Reason for rejection or cancellation
+            <select class="admin-input w-full" [formControl]="reason">
+              <option value="">Select a reason</option>
+              @for (option of operationalReasons; track option) { <option [value]="option">{{ option }}</option> }
+            </select>
+          </label>
+        }
+        <div class="flex flex-wrap gap-2">
+          @for (status of actions(record); track status) {
+            <button #trigger class="admin-action" type="button" [disabled]="saving()" (click)="action(record, status, trigger)">{{ labels[status] }}</button>
+          }
+        </div>
+        @if (mutationError() && !confirmOpen()) { <p role="alert">{{ mutationError() }}</p> }
+      </section>
+    }
+  </div>
+  <p-dialog header="Confirm booking" [modal]="true" [visible]="confirmOpen()"
+    (visibleChange)="confirmOpen.set($event)" [style]="{ width: '42rem', maxWidth: 'calc(100vw - 2rem)' }"
+    [closable]="!saving()" [closeOnEscape]="!saving()">
+    @if (confirmOpen()) {
+      <form class="grid gap-4" novalidate (submit)="$event.preventDefault(); confirm(record, fields)">
+        <p>Confirm after you have checked availability and agreed the arrangements and price with the customer.</p>
+        <fieldset [disabled]="saving()" class="grid min-w-0 gap-4">
+          <app-booking-fields #fields [type]="record.type" [serviceId]="serviceId(record.original)"
+            [original]="record.original" [timezone]="record.original.type === 'CAR' ? record.original.travelTimezone : timezone()" />
+          <label class="grid gap-2">Agreed amount ({{ currency(record) }})
+            <input class="admin-input w-full" inputmode="decimal" [formControl]="agreed" maxlength="15" required />
+          </label>
+          @if (record.original.type === 'HOTEL' && record.original.roomCategoryId) {
+            <p>Select the final room category at this hotel.</p>
+          }
+          @if (mutationError()) { <p role="alert">{{ mutationError() }}</p> }
+          <button class="admin-action justify-self-start" type="submit">{{ saving() ? 'Confirming…' : 'Confirm booking' }}</button>
+        </fieldset>
+      </form>
+    }
+  </p-dialog>
+}
+<ng-template #travel let-details>
+  @switch (details.type) {
+    @case ('PACKAGE') {
+      <p>Departure · {{ details.departureDate }}</p>
+      <p>{{ details.adultCount }} adults · {{ details.childCount }} children</p>
+    }
+    @case ('HOTEL') {
+      <p>Stay · {{ details.checkInDate }} to {{ details.checkOutDate }}</p>
+      <p>{{ details.roomCount }} rooms · {{ details.adultCount }} adults · {{ details.childCount }} children</p>
+      @if (!details.roomCategoryId) { <p>Room category unspecified</p> }
+    }
+    @case ('CAR') {
+      <p>{{ details.tripType.replaceAll('_', ' ') }} · {{ details.passengerCount }} passengers</p>
+      <p>Pickup · {{ localTime(details.pickupAt, details.travelTimezone) }} · {{ details.pickupLocation || 'Redacted' }}</p>
+      @if (details.returnAt) { <p>Return · {{ localTime(details.returnAt, details.travelTimezone) }}</p> }
+      <p>Drop-off · {{ details.dropoffLocation || 'Redacted' }} · {{ details.travelTimezone }}</p>
+    }
+  }
+</ng-template>

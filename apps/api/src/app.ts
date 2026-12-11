@@ -7,7 +7,7 @@ import type { AuthConfig } from './config/auth.js';
 import { openApiDocument } from './config/openapi.js';
 import { API_PREFIX } from './constants/api.js';
 import { apiRouter } from './routes/api.routes.js';
-import { handleError } from './errors/http-error.js';
+import { handleError, HttpError } from './errors/http-error.js';
 import type { AuthRepository } from './modules/auth/auth.repository.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import type { DestinationRepository } from './modules/destinations/destination.repository.js';
@@ -17,6 +17,16 @@ import { createPackageRouter } from './modules/packages/package.routes.js';
 import type { PackageRepository } from './modules/packages/package.repository.js';
 import { createHotelRouter } from './modules/hotels/hotel.routes.js';
 import type { HotelRepository } from './modules/hotels/hotel.repository.js';
+import { createCarRouter } from './modules/cars/car.routes.js';
+import type { CarRepository } from './modules/cars/car.repository.js';
+import { createPublicRouter } from './modules/public-catalogue/public.routes.js';
+import type { PublicRepository } from './modules/public-catalogue/public.repository.js';
+import { createAdminBookingRouter, createPublicBookingRouter } from './modules/bookings/booking.routes.js';
+import type { BookingService } from './modules/bookings/booking.service.js';
+import { createAdminAgencyRouter, createPublicInquiryRouter } from './modules/agency/agency.routes.js';
+import type { AgencyService } from './modules/agency/agency.service.js';
+import { createHomepageRouter } from './modules/homepage/homepage.routes.js';
+import type { HomepageService } from './modules/homepage/homepage.service.js';
 
 export function createApp(
   auth?: { config: AuthConfig; repository: AuthRepository },
@@ -24,6 +34,11 @@ export function createApp(
   media?: Parameters<typeof createMediaRouter>[2],
   packages?: PackageRepository,
   hotels?: HotelRepository,
+  cars?: CarRepository,
+  catalogue?: PublicRepository,
+  bookings?: BookingService,
+  agency?: AgencyService,
+  homepage?: HomepageService,
 ) {
   const app = express();
   app.disable('x-powered-by');
@@ -33,20 +48,35 @@ export function createApp(
   const mediaPath = `${API_PREFIX}/admin/media`;
   const packagesPath = `${API_PREFIX}/admin/packages`;
   const hotelsPath = `${API_PREFIX}/admin/hotels`;
+  const carsPath = `${API_PREFIX}/admin/cars`;
+  const bookingsPath = `${API_PREFIX}/admin/bookings`;
   const publicOrigins = [env.WEBSITE_URL, ...adminOrigins];
   app.use(
     cors<express.Request>((request, next) => {
       const path = request.path.toLowerCase();
-      const isAdmin = [authPath, destinationsPath, mediaPath, packagesPath, hotelsPath].some(
+      const isAdmin = [authPath, `${API_PREFIX}/admin`].some(
         (base) => path === base || path.startsWith(base + '/'),
       );
       next(null, { origin: isAdmin ? adminOrigins : publicOrigins, credentials: true });
     }),
   );
   app.use(cookieParser());
+  if (auth && homepage) app.use(`${API_PREFIX}/admin/website`, createHomepageRouter(auth.config, auth.repository, homepage));
+  if (agency) {
+    app.use(`${API_PREFIX}/public/inquiries`, createPublicInquiryRouter(new URL(env.WEBSITE_URL).origin, agency),
+      (_req, _res, next) => next(new HttpError(404, 'NOT_FOUND', 'Endpoint not found.')));
+    if (auth) app.use(`${API_PREFIX}/admin`, createAdminAgencyRouter(auth.config, auth.repository, agency));
+  }
+  if (bookings) {
+    app.use(`${API_PREFIX}/public/bookings`, createPublicBookingRouter(new URL(env.WEBSITE_URL).origin, bookings),
+      (_req, _res, next) => next(new HttpError(404, 'NOT_FOUND', 'Endpoint not found.')));
+    if (auth) app.use(bookingsPath, createAdminBookingRouter(auth.config, auth.repository, bookings));
+  }
+  if (catalogue) app.use(`${API_PREFIX}/public`, createPublicRouter(catalogue));
   if (auth && packages)
     app.use(packagesPath, createPackageRouter(auth.config, auth.repository, packages));
   if (auth && hotels) app.use(hotelsPath, createHotelRouter(auth.config, auth.repository, hotels));
+  if (auth && cars) app.use(carsPath, createCarRouter(auth.config, auth.repository, cars));
   app.use(destinationsPath, express.json({ limit: '384kb' }));
   app.use(express.json({ limit: '16kb' }));
   app.get(`${API_PREFIX}/openapi.json`, (_request, response) => response.json(openApiDocument));

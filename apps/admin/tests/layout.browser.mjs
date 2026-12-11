@@ -7,6 +7,7 @@ import { verifyDestinations } from './destinations.browser.mjs';
 import { verifyMedia } from './media.browser.mjs';
 import { verifyPackages } from './packages.browser.mjs';
 import { verifyHotels } from './hotels.browser.mjs';
+import { verifyCars } from './cars.browser.mjs';
 
 const { chromium } = await import(
   process.env.ADMIN_PLAYWRIGHT
@@ -125,7 +126,7 @@ try {
   const screenshot = (name, fullPage = true) =>
     page.screenshot({ path: resolve(screenshots, name + '.png'), fullPage });
 
-  for (const path of ['/dashboard', '/destinations', '/packages', '/unknown']) {
+  for (const path of ['/dashboard', '/destinations', '/packages', '/cars', '/unknown']) {
     await page.goto(base + path);
     await page.waitForURL('**/login');
     await heading('Administrator sign-in').waitFor();
@@ -146,9 +147,9 @@ try {
   await verifyMedia(page, base);
   await verifyPackages(page, base);
   await verifyHotels(page, base);
+  await verifyCars(page, base);
 
   for (const [path, label] of Object.entries({
-    cars: 'Cars',
     bookings: 'Bookings',
     inquiries: 'Inquiries',
     customers: 'Customers',

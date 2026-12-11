@@ -1,0 +1,39 @@
+<fieldset [formGroup]="form" class="grid min-w-0 gap-4 sm:grid-cols-2">
+  <legend class="mb-3 font-semibold">Service details</legend>
+  @switch (type()) {
+    @case ('PACKAGE') {
+      <label>Departure date<input class="admin-input" type="date" formControlName="departureDate" required /></label>
+    }
+    @case ('HOTEL') {
+      <label class="sm:col-span-2">Room category
+        <select class="admin-input" formControlName="roomCategoryId">
+          <option value="">{{ loading() ? 'Loading rooms…' : 'Unspecified' }}</option>
+          @for (room of rooms(); track room.id) {
+            <option [value]="room.id">{{ room.name }} · {{ room.maxGuests }} guests per room</option>
+          }
+        </select>
+      </label>
+      @if (roomError()) { <p role="alert">{{ roomError() }}</p> }
+      <label>Check-in<input class="admin-input" type="date" formControlName="checkInDate" required /></label>
+      <label>Check-out<input class="admin-input" type="date" formControlName="checkOutDate" required /></label>
+      <label>Rooms<input class="admin-input" type="number" formControlName="roomCount" min="1" max="32767" required /></label>
+    }
+    @case ('CAR') {
+      <p class="sm:col-span-2">Times are in {{ timezone() }}.</p>
+      <label>Trip type<select class="admin-input" formControlName="tripType">
+        @for (trip of trips; track trip) { <option [value]="trip">{{ trip.replaceAll('_', ' ') }}</option> }
+      </select></label>
+      <label>Passengers<input class="admin-input" type="number" formControlName="passengerCount" min="1" max="32767" required /></label>
+      <label>Pickup location<input class="admin-input" formControlName="pickupLocation" maxlength="300" required /></label>
+      <label>Drop-off location<input class="admin-input" formControlName="dropoffLocation" maxlength="300" required /></label>
+      <label>Pickup date and time<input class="admin-input" type="datetime-local" formControlName="pickup" required /></label>
+      @if (form.controls.tripType.value !== 'ONE_WAY') {
+        <label>Return date and time<input class="admin-input" type="datetime-local" formControlName="returnTime" /></label>
+      }
+    }
+  }
+  @if (type() !== 'CAR') {
+    <label>Adults<input class="admin-input" type="number" formControlName="adultCount" min="1" max="32767" required /></label>
+    <label>Children<input class="admin-input" type="number" formControlName="childCount" min="0" max="32767" required /></label>
+  }
+</fieldset>

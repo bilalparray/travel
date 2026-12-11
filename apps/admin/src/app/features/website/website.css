@@ -1,0 +1,12 @@
+.site-content-panel { display: grid; gap: 1rem; min-width: 0; padding: clamp(1rem, 3vw, 1.6rem); border: 1px solid var(--p-content-border-color); background: var(--p-content-background); border-radius: .9rem; }
+.site-content-field { display: grid; min-width: 0; gap: .35rem; }
+.site-content-field :is(input, select, textarea) { min-width: 0; width: 100%; color: var(--p-form-field-color); background: var(--p-form-field-background); border: 1px solid var(--p-form-field-border-color); border-radius: .55rem; padding: .55rem .7rem; }
+.site-content-panel h2 { font-size: 1.15rem; font-weight: 650; }
+.site-content-rows { margin-block: 1rem; }
+.site-content-section { display: grid; gap: .8rem; padding-block: .85rem; border-top: 1px solid var(--p-content-border-color); }
+.site-content-actions { display: flex; flex-wrap: wrap; gap: .55rem; align-items: center; }
+.site-content-fields { display: grid; gap: .85rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); align-items: start; }
+.site-content-wide { grid-column: 1 / -1; }
+.site-content-row { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem; border-bottom: 1px solid var(--p-content-border-color); padding: .7rem 0; overflow-wrap: anywhere; }
+.site-content-row strong { flex: 1 1 12rem; }
+.site-content-preview { padding: 1rem; border-radius: .8rem; background: var(--p-highlight-background); color: var(--p-highlight-color); overflow-wrap: anywhere; }

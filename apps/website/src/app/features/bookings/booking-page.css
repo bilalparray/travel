@@ -1,0 +1,10 @@
+.booking-field { display: grid; gap: .375rem; min-width: 0; font-weight: 600; }
+.booking-field :is(input, select, textarea) {
+  width: 100%; min-width: 0; padding: .625rem .75rem; border: 1px solid #94a3b8;
+  border-radius: .5rem; background: #fff; color: #172c2f; font-weight: 400;
+}
+fieldset { min-inline-size: 0; }
+.booking-field :is(input, select, textarea):focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }
+.booking-field input.ng-touched.ng-invalid { border-color: #b91c1c; }
+.booking-error { color: #9f1239; font-weight: 600; }
+button:disabled { opacity: .65; cursor: wait; }

@@ -1,0 +1,54 @@
+<section class="agency-page">
+  <a class="agency-link justify-self-start" routerLink="/inquiries">Back to inquiries</a>
+  <app-page-header [title]="creating ? 'Create inquiry' : 'Inquiry details'" />
+  @if (creating) {
+    <form [formGroup]="createForm" (ngSubmit)="confirmSave(createButton)" class="agency-panel">
+      <fieldset class="agency-fields" [disabled]="busy()">
+        @if (customerId) { <p class="agency-wide">This inquiry will be linked to the selected <a class="agency-link" [routerLink]="['/customers', customerId]">customer profile</a>.</p> }
+        <label>Name <input formControlName="name" required maxlength="180" /></label>
+        <label>Phone (with country code) <input type="tel" formControlName="phone" maxlength="64" /></label>
+        <label>Email <input type="email" formControlName="email" maxlength="254" /></label>
+        <label>Source <select formControlName="source"><option value="ADMIN">Admin</option><option value="PHONE">Phone</option><option value="WHATSAPP">WhatsApp</option><option value="WALK_IN">Walk-in</option></select></label>
+        <label class="agency-wide">Subject <input formControlName="subject" maxlength="200" /></label>
+        <label class="agency-wide">Message <textarea formControlName="message" required maxlength="4000" rows="6"></textarea></label>
+        <p class="agency-wide">Provide a phone number or email.</p>
+        @if (createForm.invalid && createForm.touched) { <p role="alert" class="agency-error agency-wide">Enter a name and message, and check the email format.</p> }
+        <button #createButton type="submit" class="admin-action justify-self-start">{{ busy() ? 'Saving…' : 'Create inquiry' }}</button>
+      </fieldset>
+    </form>
+  } @else if (loadError()) {
+    <app-error-state [message]="loadError()" [canRetry]="true" (retry)="load()" />
+  } @else if (row(); as inquiry) {
+    <article class="agency-panel agency-page">
+      <header class="agency-heading"><h2>{{ inquiry.subject || 'General inquiry' }}</h2><app-status-badge [status]="inquiry.status" /></header>
+      <p>{{ inquiry.kind }} · {{ inquiry.source }} · {{ inquiry.createdAt | date: 'medium' }}</p>
+      @if (inquiry.closedAt) { <p>Closed {{ inquiry.closedAt | date: 'medium' }}</p> }
+      @if (inquiry.anonymizedAt) { <p>Inquiry anonymized.</p> }
+      @else {
+        <p class="agency-copy">{{ inquiry.message }}</p>
+        <div>
+          <p class="agency-copy font-semibold">{{ inquiry.contactName }}</p>
+          <p class="agency-copy">{{ inquiry.contactPhone }} {{ inquiry.contactEmail }}</p>
+        </div>
+        <app-contact-actions [phone]="inquiry.contactPhone" [email]="inquiry.contactEmail" />
+        @if (inquiry.customerId) { <a class="agency-link justify-self-start" [routerLink]="['/customers', inquiry.customerId]">View customer profile</a> }
+      }
+    </article>
+    @if (!inquiry.anonymizedAt) {
+      <form class="agency-panel" [formGroup]="editForm" (ngSubmit)="confirmSave(saveButton)">
+        <h2>Manage inquiry</h2>
+        <fieldset class="agency-fields" [disabled]="busy()">
+          <label>Status <select formControlName="status">
+            @if (inquiry.status === 'NEW') { <option>NEW</option> }
+            @if (inquiry.status !== 'CLOSED') { <option>CONTACTED</option> }
+            <option>CLOSED</option>
+          </select></label>
+          <label class="agency-wide">Internal notes <textarea formControlName="internalAdminNotes" rows="5" maxlength="4000"></textarea></label>
+          <div class="agency-actions"><button #saveButton class="admin-action" type="submit" [disabled]="editForm.pristine">{{ busy() ? 'Saving…' : 'Save inquiry' }}</button>
+          <button class="admin-action" type="button" (click)="load()">Reload</button></div>
+        </fieldset>
+      </form>
+    }
+  } @else { <app-loading-state label="Loading inquiry" /> }
+  @if (saveError()) { <p class="agency-error" role="alert">{{ saveError() }}</p> }
+</section>
