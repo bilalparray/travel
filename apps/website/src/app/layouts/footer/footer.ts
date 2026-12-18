@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { PublicApi } from '../../core/public-api';
 import { PageContact } from '../../core/contact-context';
 import { callLink, whatsAppLink } from '../../core/contact-links';
+import { resized } from '../../core/image';
 
 @Component({
   selector: 'app-footer',
@@ -13,6 +14,12 @@ import { callLink, whatsAppLink } from '../../core/contact-links';
 })
 export class Footer {
   protected readonly settings = toSignal(inject(PublicApi).settings);
+  protected readonly imageUrl = resized;
+  protected readonly logoSource = computed(() => {
+    const brand = this.settings();
+    const url = brand?.logo?.url || brand?.logoUrl;
+    return url ? resized(url, 480) : null;
+  });
   private readonly context = inject(PageContact).current;
   protected readonly call = computed(() => callLink(this.settings()?.phone));
   protected readonly whatsapp = computed(() => whatsAppLink(this.settings()?.whatsapp, this.context()?.context));

@@ -11,23 +11,56 @@
             <label>Agency name <input formControlName="name" maxlength="120" /></label>
             <label>Full agency name <input formControlName="fullName" maxlength="200" /></label>
             <label class="agency-wide">Tagline <input formControlName="tagline" maxlength="250" /></label>
+            <label class="agency-wide">Agency description <textarea formControlName="description" rows="4" maxlength="2000"></textarea></label>
+            <label class="agency-wide">About Us <textarea formControlName="about" rows="7" maxlength="12000"></textarea></label>
           </div>
         </section>
         <section class="agency-panel">
           <h2>Branding</h2>
           @if (preview(); as url) { <img [src]="url" alt="Agency logo preview" class="mb-4 h-24 max-w-full object-contain" /> }
           <div class="agency-actions">
-            <button class="admin-action" type="button" (click)="picking.set(true)">Select or upload logo</button>
-            @if (preview()) { <button class="admin-action" type="button" (click)="select(null)">Remove logo</button> }
+            <button class="admin-action" type="button" (click)="pickImage('logo')">Select or upload logo</button>
+            @if (preview()) { <button class="admin-action" type="button" (click)="removeImage('logo')">Remove logo</button> }
           </div>
         </section>
         <section class="agency-panel">
           <h2>Contact information</h2>
           <div class="agency-fields">
-            <label>Business phone <input type="tel" formControlName="phone" maxlength="64" placeholder="+ Country code and number" /></label>
-            <label>WhatsApp <input type="tel" formControlName="whatsapp" maxlength="64" placeholder="+ Country code and number" /></label>
+            <label>Business phone <input type="tel" formControlName="phone" maxlength="64" placeholder="10-digit mobile number" (blur)="normalizePhone('phone')" /></label>
+            <label>WhatsApp <input type="tel" formControlName="whatsapp" maxlength="64" placeholder="10-digit mobile number" (blur)="normalizePhone('whatsapp')" /></label>
             <label>Business email <input type="email" formControlName="email" maxlength="254" /></label>
             <label class="agency-wide">Office address <textarea formControlName="address" rows="3" maxlength="2000"></textarea></label>
+            <label class="agency-wide">Business hours <textarea formControlName="businessHours" rows="3" maxlength="500"></textarea></label>
+            <label class="agency-wide">Contact message <textarea formControlName="contactMessage" rows="3" maxlength="1000"></textarea></label>
+          </div>
+        </section>
+        <section class="agency-panel">
+          <h2>Website footer and planning section</h2>
+          <div class="agency-fields">
+            <label class="agency-wide">Footer heading <input formControlName="footerHeading" maxlength="160" /></label>
+            <label class="agency-wide">Footer message <textarea formControlName="footerMessage" rows="3" maxlength="500"></textarea></label>
+            @for (target of contentImageTargets; track target) {
+              <div class="agency-wide">
+                <h3 class="mb-2">{{ target === 'footer' ? 'Footer background image' : 'Homepage planning image' }}</h3>
+                @if (imagePreview(target); as url) {
+                  <img [src]="url" alt="" class="mb-3 h-28 max-w-full object-contain" />
+                }
+                <div class="agency-actions">
+                  <button type="button" class="admin-action" (click)="pickImage(target)">Select or upload image</button>
+                  @if (imagePreview(target)) {
+                    <button type="button" class="admin-action" (click)="removeImage(target)">Remove image</button>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        </section>
+        <section class="agency-panel">
+          <h2>Legal pages</h2>
+          <p class="mb-3">Enter client-approved plain text. Blank content uses the default website policy.</p>
+          <div class="agency-fields">
+            <label class="agency-wide">Privacy policy <textarea formControlName="privacyPolicy" rows="12" maxlength="30000"></textarea></label>
+            <label class="agency-wide">Terms and conditions <textarea formControlName="termsAndConditions" rows="12" maxlength="30000"></textarea></label>
           </div>
         </section>
         <section class="agency-panel">
@@ -49,12 +82,12 @@
         @if (form.invalid && form.touched) { <p role="alert" class="agency-error">Check the highlighted fields and the email format.</p> }
         @if (saveError()) { <p role="alert" class="agency-error">{{ saveError() }}</p> }
         <div class="agency-actions">
-          <button class="admin-action" type="submit" [disabled]="form.pristine && !logoChange()">{{ saving() ? 'Saving…' : 'Save settings' }}</button>
+          <button class="admin-action" type="submit" [disabled]="form.pristine && !logoChange() && !otherImages().footer && !otherImages().planning">{{ saving() ? 'Saving…' : 'Save settings' }}</button>
           <button class="admin-action" type="button" (click)="load()">Reload</button>
         </div>
       </fieldset>
     </form>
-    <p-dialog header="Select agency logo" [visible]="picking()" (visibleChange)="picking.set($event)"
+    <p-dialog [header]="imageTarget() === 'logo' ? 'Select agency logo' : 'Select website image'" [visible]="picking()" (visibleChange)="picking.set($event)"
       [modal]="true" [closable]="!uploading()" [closeOnEscape]="!uploading()" [style]="{ width: 'min(92vw, 55rem)' }">
       @if (picking()) {
         <app-media-uploader (uploaded)="select($event)" (uploading)="uploading.set($event)" />

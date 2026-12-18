@@ -27,7 +27,7 @@ export async function publicHomepage(
       select: { id: true, title: true, subtitle: true, ctaLabel: true, ctaPath: true, mediaAsset: { select: imageFields } },
     });
     for (const row of rows) {
-      const photo = image(row.mediaAsset, row.title);
+      const photo = row.mediaAsset ? image(row.mediaAsset, row.title) : null;
       if (!photo) continue;
       const ctaPath = row.ctaPath && await visibleCta(row.ctaPath) ? row.ctaPath : null;
       banners.push({ id: row.id, title: row.title, subtitle: row.subtitle, image: photo,

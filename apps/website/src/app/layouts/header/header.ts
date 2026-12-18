@@ -1,7 +1,10 @@
-import { Component, inject, model, signal } from '@angular/core';
+import { Component, computed, inject, model, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { PublicApi } from '../../core/public-api';
+import { PageContact } from '../../core/contact-context';
+import { callLink, whatsAppLink } from '../../core/contact-links';
+import { resized } from '../../core/image';
 
 const links = [
   { path: '/', label: 'Home' },
@@ -30,7 +33,7 @@ const links = [
           >
             @if ((brand.logo?.url || brand.logoUrl) && !logoFailed()) {
               <img
-                [src]="brand.logo?.url || brand.logoUrl"
+                [src]="logoSource()"
                 alt=""
                 width="40"
                 height="40"
@@ -71,7 +74,30 @@ const links = [
               >{{ link.label }}</a
             >
           }
+          @if (whatsapp(); as url) {
+            <a class="mobile-header-contact" [href]="url" target="_blank" rel="noopener noreferrer"
+              (click)="open.set(false)">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-3.5-.7L4 21l1.4-4.6A8.5 8.5 0 1 1 21 11.5Z"/>
+                <path d="m9 8 1 2-.7 1a6 6 0 0 0 3.7 3l1-1 2 1"/>
+              </svg>
+              WhatsApp
+            </a>
+          } @else if (phone(); as url) {
+            <a class="mobile-header-contact" [href]="url" (click)="open.set(false)">Call Us</a>
+          }
         </nav>
+        @if (whatsapp(); as url) {
+          <a class="header-contact" [href]="url" target="_blank" rel="noopener noreferrer">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-3.5-.7L4 21l1.4-4.6A8.5 8.5 0 1 1 21 11.5Z"/>
+              <path d="m9 8 1 2-.7 1a6 6 0 0 0 3.7 3l1-1 2 1"/>
+            </svg>
+            WhatsApp
+          </a>
+        } @else if (phone(); as url) {
+          <a class="header-contact" [href]="url">Call Us</a>
+        }
       </div>
     </header>
   `,
@@ -79,6 +105,10 @@ const links = [
 export class Header {
   protected readonly links = links;
   protected readonly settings = toSignal(inject(PublicApi).settings);
+  protected readonly logoSource = computed(() => resized(this.settings()?.logo?.url || this.settings()?.logoUrl || '', 160));
+  private readonly context = inject(PageContact).current;
+  protected readonly whatsapp = computed(() => whatsAppLink(this.settings()?.whatsapp, this.context()?.context));
+  protected readonly phone = computed(() => callLink(this.settings()?.phone));
   readonly open = model(false);
   protected readonly logoFailed = signal(false);
   protected readonly toggle = (value: boolean) => !value;

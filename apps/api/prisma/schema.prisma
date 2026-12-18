@@ -196,8 +196,11 @@ model MediaAsset {
   width          Int?
   height         Int?
   defaultAltText String?          @map("default_alt_text")
+  deletionPendingAt DateTime?     @map("deletion_pending_at") @db.Timestamptz(3)
   galleryItems   GalleryItem[]
-  agencySettings AgencySettings[]
+  agencySettings AgencySettings[] @relation("AgencyLogo")
+  footerSettings AgencySettings[] @relation("AgencyFooterImage")
+  planningSettings AgencySettings[] @relation("AgencyPlanningImage")
   homepageBanners HomepageBanner[]
   createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -245,7 +248,19 @@ model AgencySettings {
   fullName                       String?       @map("full_name") @db.VarChar(200)
   tagline                        String?       @db.VarChar(250)
   logoMediaId                    String?       @map("logo_media_id") @db.Uuid
-  logoMedia                      MediaAsset?   @relation(fields: [logoMediaId], references: [id], onDelete: Restrict)
+  logoMedia                      MediaAsset?   @relation("AgencyLogo", fields: [logoMediaId], references: [id], onDelete: Restrict)
+  description                    String?
+  about                          String?
+  privacyPolicy                  String?       @map("privacy_policy")
+  termsAndConditions             String?       @map("terms_and_conditions")
+  businessHours                  String?       @map("business_hours") @db.VarChar(500)
+  footerHeading                  String?       @map("footer_heading") @db.VarChar(160)
+  footerMessage                  String?       @map("footer_message") @db.VarChar(500)
+  contactMessage                 String?       @map("contact_message") @db.VarChar(1000)
+  footerMediaId                  String?       @map("footer_media_id") @db.Uuid
+  footerMedia                    MediaAsset?   @relation("AgencyFooterImage", fields: [footerMediaId], references: [id], onDelete: Restrict)
+  planningMediaId                String?       @map("planning_media_id") @db.Uuid
+  planningMedia                  MediaAsset?   @relation("AgencyPlanningImage", fields: [planningMediaId], references: [id], onDelete: Restrict)
   logoUrl                        String?       @map("logo_url")
   faviconUrl                     String?       @map("favicon_url")
   primaryColor                   String?       @map("primary_color") @db.VarChar(7)
@@ -268,6 +283,8 @@ model AgencySettings {
   updatedAt                      DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@index([logoMediaId])
+  @@index([footerMediaId])
+  @@index([planningMediaId])
   @@index([updatedByAdminId])
   @@map("agency_settings")
 }
@@ -736,8 +753,8 @@ model HomepageBanner {
   id          String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   title       String            @db.VarChar(160)
   subtitle    String?           @db.VarChar(350)
-  mediaAssetId String           @map("media_asset_id") @db.Uuid
-  mediaAsset  MediaAsset        @relation(fields: [mediaAssetId], references: [id], onDelete: Restrict)
+  mediaAssetId String?          @map("media_asset_id") @db.Uuid
+  mediaAsset  MediaAsset?       @relation(fields: [mediaAssetId], references: [id], onDelete: Restrict)
   ctaLabel    String?           @map("cta_label") @db.VarChar(60)
   ctaPath     String?           @map("cta_path") @db.VarChar(180)
   position    Int               @default(0)

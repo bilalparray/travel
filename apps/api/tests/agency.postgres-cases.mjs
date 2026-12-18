@@ -100,8 +100,15 @@ export function agencyCases({ db, request, actors, bookingService, packageReques
     for (const fields of [{ phone: 'abc' }, { whatsapp: '999' }, { email: 'wrong' }, { facebookUrl: 'javascript:alert(1)' }, { defaultCurrency: 'USD' }]) {
       assert.equal((await patch('settings', { updatedAt, ...fields })).status, 400);
     }
+    const websiteContent = {
+      description: 'Agency introduction', about: 'About this agency', privacyPolicy: 'Privacy notice',
+      termsAndConditions: 'Booking conditions', businessHours: 'Monday to Friday',
+      footerHeading: 'Plan your journey', footerMessage: 'Contact the agency',
+      contactMessage: 'Tell us about your trip',
+    };
     const saved = await patch('settings', { updatedAt, name: 'Sample Agency', phone: '+1 (202) 555-0106',
-      logoMediaId: media.id, websiteUrl: 'https://example.test/' });
+      ...websiteContent, logoMediaId: media.id, footerMediaId: media.id, planningMediaId: media.id,
+      websiteUrl: 'https://example.test/' });
     assert.equal(saved.status, 200);
     assert.equal(saved.body.logoMedia.url, media.url);
     assert.equal(saved.body.defaultCurrency, 'INR');
@@ -111,10 +118,14 @@ export function agencyCases({ db, request, actors, bookingService, packageReques
     assert.equal(publicView.body.name, 'Sample Agency');
     assert.equal(publicView.body.phone, '+12025550106');
     assert.equal(publicView.body.logo.url, media.url);
-    for (const field of ['id', 'updatedByAdminId', 'logoMediaId', 'inquiryRetentionMonths', 'singleton', 'websiteUrl'])
+    for (const [field, value] of Object.entries(websiteContent)) assert.equal(publicView.body[field], value);
+    assert.equal(publicView.body.footerImage.url, media.url);
+    assert.equal(publicView.body.planningImage.url, media.url);
+    for (const field of ['id', 'updatedByAdminId', 'logoMediaId', 'footerMediaId', 'planningMediaId', 'inquiryRetentionMonths', 'singleton', 'websiteUrl'])
       assert.equal(Object.hasOwn(publicView.body, field), false, field);
     assert.equal(await db.agencySettings.count(), 1);
-    assert.equal((await patch('settings', { updatedAt: saved.body.updatedAt, logoMediaId: null, phone: null })).status, 200);
+    assert.equal((await patch('settings', { updatedAt: saved.body.updatedAt, logoMediaId: null,
+      footerMediaId: null, planningMediaId: null, phone: null })).status, 200);
     assert.ok(await db.mediaAsset.findUnique({ where: { id: media.id } }));
   });
 

@@ -43,11 +43,14 @@ async function fixture(context: TestContext, enabled = true) {
     uploads: 0,
     deletes: 0,
     stored: false,
+    removed: false,
     blockUpload: undefined as Promise<void> | undefined,
     replacedMemberships: 0,
   };
   const row = {
     id,
+    imagekitFileId: 'provider-test-id',
+    deletionPendingAt: null as Date | null,
     mimeType: 'image/png',
     url: 'https://ik.imagekit.io/test/test.png',
     width: 24,
@@ -96,9 +99,14 @@ async function fixture(context: TestContext, enabled = true) {
       count: async ({ where }: { where: { id?: { in: string[] } } }) =>
         where.id ? where.id.in.filter((value) => value === id || value === anotherId).length : 1,
       findUnique: async ({ where }: { where: { imagekitFileId?: string } }) =>
-        where.imagekitFileId ? (state.committed || state.stored ? { id } : null) : row,
+        state.removed ? null : where.imagekitFileId ? (state.committed || state.stored ? { id } : null) : row,
       update: async ({ data }: { data: { defaultAltText: string | null } }) =>
         Object.assign(row, data),
+      deleteMany: async () => {
+        if (state.removed) return { count: 0 };
+        state.removed = true;
+        return { count: 1 };
+      },
     },
     destination: {
       findUnique: async () => destination,
@@ -143,6 +151,7 @@ async function fixture(context: TestContext, enabled = true) {
       },
     },
     auditLog: { create: async ({ data }: { data: unknown }) => audit.push(data) },
+    $queryRaw: async () => [{ id }],
     $transaction: async (work: ((tx: unknown) => unknown) | Promise<unknown>[]) =>
       Array.isArray(work) ? Promise.all(work) : work(db),
   };
@@ -211,6 +220,7 @@ async function fixture(context: TestContext, enabled = true) {
   }
   return {
     state,
+    row,
     audit,
     send,
     upload,
@@ -278,7 +288,7 @@ test('distinguishes rejected and uncertain uploads and compensates failed databa
   assert.equal(f.state.deletes, 2);
 });
 
-test('lists, paginates, validates filters and updates alt text without exposing deletion', async (context) => {
+test('lists, paginates, validates filters and protects used images from deletion', async (context) => {
   const f = await fixture(context);
   const found = await (await f.send('/media?usage=used&search=test&pageSize=1')).json();
   assert.equal(found.items[0].used, true);
@@ -289,11 +299,30 @@ test('lists, paginates, validates filters and updates alt text without exposing 
     await f.send('/media/' + id, 'PATCH', { defaultAltText: '  Mountain  ' })
   ).json();
   assert.equal(changed.defaultAltText, 'Mountain');
-  assert.equal((await f.send('/media/' + id, 'DELETE')).status, 404);
+  assert.equal((await f.send('/media/' + id, 'DELETE')).status, 409);
   assert.equal(f.state.deletes, 0);
   assert.deepEqual(f.audit, [
     { actorAdminId: actor, entityId: id, entityType: 'MEDIA_ASSET', action: 'UPDATE' },
   ]);
+});
+
+test('only an owner can delete unused images and pending provider failures can be retried', async context => {
+  const f = await fixture(context);
+  f.row._count.agencySettings = 0;
+  f.state.role = 'AGENT';
+  assert.equal((await f.send('/media/' + id, 'DELETE')).status, 403);
+  f.state.role = 'OWNER';
+  assert.equal((await f.send('/media/' + id, 'DELETE', undefined, true, false)).status, 403);
+  f.state.compensationFailure = true;
+  assert.equal((await f.send('/media/' + id, 'DELETE')).status, 502);
+  assert.ok(f.row.deletionPendingAt);
+  assert.equal(f.state.removed, false);
+  f.state.compensationFailure = false;
+  assert.equal((await f.send('/media/' + id, 'DELETE')).status, 204);
+  assert.equal(f.state.removed, true);
+  assert.equal((await f.send('/media/' + id, 'DELETE')).status, 204);
+  assert.equal(f.state.deletes, 2);
+  assert.deepEqual(f.audit.map(entry => (entry as { action: string }).action), ['STATUS_CHANGE', 'DELETE']);
 });
 
 test('reports missing provider configuration without blocking library reads', async (context) => {

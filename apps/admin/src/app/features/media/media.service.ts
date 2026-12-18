@@ -24,6 +24,12 @@ export class MediaService {
     });
   }
 
+  remove(id: string, detach: boolean) {
+    return this.http.delete<void>(`${this.url}/${encodeURIComponent(id)}`, {
+      params: detach ? { detach: 'true' } : {},
+    });
+  }
+
   limits() {
     return this.http.get<{ maxFileBytes: number; maxBatchSize: number }>(this.url + '/limits');
   }

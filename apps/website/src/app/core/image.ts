@@ -1,7 +1,7 @@
 import { Component, computed, input, signal } from '@angular/core';
 import type { PublicImage } from '@tuktuk/shared';
 
-function resized(value: string, width: number) {
+export function resized(value: string, width: number) {
   try {
     const url = new URL(value);
     if (url.hostname === 'ik.imagekit.io' && !url.searchParams.has('ik-s')) {

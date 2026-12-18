@@ -87,7 +87,7 @@ export async function prepareGalleryChange(
   }
 
   const ids = input.items.map(({ mediaAssetId }) => mediaAssetId);
-  if ((await db.mediaAsset.count({ where: { id: { in: ids } } })) !== ids.length) {
+  if ((await db.mediaAsset.count({ where: { id: { in: ids }, deletionPendingAt: null } })) !== ids.length) {
     throw new HttpError(
       409,
       'GALLERY_MEDIA_UNAVAILABLE',

@@ -34,6 +34,15 @@ h3 {
 .site-container {
   @apply mx-auto w-full max-w-[1320px] px-5 sm:px-8 lg:px-12;
 }
+app-header {
+  display: block;
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+html {
+  scroll-padding-top: 7rem;
+}
 .site-header {
   @apply relative z-10 bg-white;
   border-bottom: 1px solid var(--line);
@@ -44,6 +53,13 @@ h3 {
 .site-nav.menu-open {
   @apply grid lg:flex;
 }
+@media (max-width: 1023px) {
+  .site-nav.menu-open {
+    max-height: calc(100dvh - 5rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
 .site-nav a {
   @apply rounded-md px-3 py-2 text-sm font-semibold;
 }
@@ -53,6 +69,35 @@ h3 {
 }
 .menu-toggle {
   @apply rounded-lg border border-stone-300 px-4 py-2 font-semibold;
+}
+.header-contact {
+  @apply inline-flex shrink-0 items-center justify-center rounded-full px-4 py-2 text-sm font-semibold;
+  min-height: 44px;
+  background: var(--deep-teal);
+  color: white;
+  transition: background .15s;
+}
+.header-contact:hover { background: #215a4e; }
+.site-nav .mobile-header-contact {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  background: var(--deep-teal);
+  color: #fff;
+}
+.site-nav .mobile-header-contact:hover { background: #215a4e; }
+.header-contact, .mobile-header-contact { gap:.45rem; }
+.header-contact svg, .mobile-header-contact svg { width:1.1rem; height:1.1rem; flex:none; }
+@media (min-width: 1024px) {
+  .site-nav .mobile-header-contact { display: none; }
+}
+@media (max-width: 1023px) {
+  .header-contact { display: none; }
+}
+@media (max-width: 639px) {
+  .header-contact { padding-inline: .8rem; }
+  .site-header > .site-container { gap: .65rem; }
+  .menu-toggle { padding-inline: .65rem; flex-shrink: 0; }
 }
 .brand-mark {
   @apply grid size-10 place-items-center rounded-xl text-xl;
@@ -121,7 +166,8 @@ html:has(.contact-dock) {
   @apply relative z-[1] -mt-9;
 }
 .home-nav-link {
-  @apply flex min-w-0 items-center gap-2.5 bg-white px-3 py-4 text-sm leading-tight transition-colors hover:bg-teal-50 sm:px-5 sm:py-5;
+  @apply flex min-w-0 items-center gap-2 rounded-xl px-3 py-3 text-sm leading-tight transition-colors hover:bg-white;
+  color: var(--deep-teal);
 }
 .nav-icon {
   @apply grid size-8 shrink-0 place-items-center rounded-lg bg-teal-50 text-lg text-teal-900 sm:size-10;

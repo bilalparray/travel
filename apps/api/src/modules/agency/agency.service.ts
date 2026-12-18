@@ -16,6 +16,10 @@ const summary = {
 } as const;
 const settingsFields = {
   id: true, name: true, fullName: true, tagline: true, address: true, phone: true, whatsapp: true, email: true,
+  description: true, about: true, privacyPolicy: true, termsAndConditions: true, businessHours: true,
+  footerHeading: true, footerMessage: true, contactMessage: true,
+  footerMediaId: true, footerMedia: { select: { url: true } },
+  planningMediaId: true, planningMedia: { select: { url: true } },
   logoMediaId: true, logoUrl: true, logoMedia: { select: { url: true } }, websiteUrl: true,
   facebookUrl: true, instagramUrl: true, youtubeUrl: true, defaultCurrency: true, defaultTimezone: true,
   updatedAt: true,
@@ -178,9 +182,10 @@ export function createAgencyService(db: PrismaClient) {
         const current = await tx.agencySettings.findUnique({ where: { singleton: true }, select: { id: true } });
         if (!current) throw missing();
         const { updatedAt, logoMediaId, ...fields } = input;
-        if (logoMediaId) {
-          const logo = await tx.mediaAsset.findUnique({ where: { id: logoMediaId } });
-          if (!logo || !/^image\/(jpeg|png|webp|avif|gif)$/.test(logo.mimeType) || !logo.url.startsWith('https://'))
+        for (const id of [logoMediaId, fields.footerMediaId, fields.planningMediaId]) {
+          if (!id) continue;
+          const asset = await tx.mediaAsset.findUnique({ where: { id } });
+          if (!asset || asset.deletionPendingAt || !/^image\/(jpeg|png|webp|avif|gif)$/.test(asset.mimeType) || !asset.url.startsWith('https://'))
             throw invalid('Select an image from the media library.');
         }
         const result = await tx.agencySettings.updateMany({

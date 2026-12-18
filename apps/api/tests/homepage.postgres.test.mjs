@@ -9,6 +9,7 @@ import { PrismaClient } from '../dist/generated/prisma/client.js';
 import { createAuthRepository } from '../dist/modules/auth/auth.repository.js';
 import { createHomepageService } from '../dist/modules/homepage/homepage.service.js';
 import { createPublicRepository } from '../dist/modules/public-catalogue/public.repository.js';
+import { createMediaRepository } from '../dist/modules/media/media.repository.js';
 import { homepageYoutubeVideo } from '@tuktuk/shared';
 
 const connectionString = process.env.HOMEPAGE_TEST_DATABASE_URL;
@@ -151,4 +152,68 @@ test('homepage gallery forks shared membership, supports alt text and keeps medi
   assert.equal((await home()).gallery.length, 0);
   assert.equal(await db.mediaAsset.count({ where: { id: logo.id } }), 1);
   assert.ok(await db.auditLog.count({ where: { entityType: 'HOMEPAGE_SETTINGS' } }) >= 4);
+});
+
+test('deletion state blocks new references and preserves a retryable record until finalization', async () => {
+  const actor = await db.adminAccount.findFirstOrThrow({ where: { role: 'OWNER' } });
+  const repository = createMediaRepository(db);
+  const asset = await db.mediaAsset.create({ data: {
+    imagekitFileId: 'pending-delete-test', url: 'https://example.test/pending.png', mimeType: 'image/png',
+  } });
+  const settings = await db.agencySettings.upsert({ where: { singleton: true }, create: {}, update: {} });
+  await repository.beginDelete(asset.id, actor.id);
+  assert.ok((await repository.get(asset.id)).deletionPendingAt);
+  await assert.rejects(db.agencySettings.update({
+    where: { id: settings.id }, data: { footerMediaId: asset.id },
+  }));
+  const gallery = await db.gallery.create({ data: { name: 'Deletion test' } });
+  await assert.rejects(db.galleryItem.create({ data: {
+    galleryId: gallery.id, mediaAssetId: asset.id, position: 0,
+  } }));
+  await assert.rejects(db.homepageBanner.create({ data: {
+    title: 'Deletion test', mediaAssetId: asset.id,
+  } }));
+  await repository.finishDelete(asset.id, actor.id);
+  assert.equal(await repository.get(asset.id), null);
+  assert.equal(await db.auditLog.count({ where: { entityId: asset.id, action: 'DELETE' } }), 1);
+});
+
+test('confirmed deletion detaches all uses, preserves gallery order and withdraws affected banners', async () => {
+  const actor = await db.adminAccount.findFirstOrThrow({ where: { role: 'OWNER' } });
+  const repository = createMediaRepository(db);
+  const target = await db.mediaAsset.create({ data: {
+    imagekitFileId: 'delete-used-test', url: 'https://example.test/used.png', mimeType: 'image/png',
+  } });
+  const remaining = await db.mediaAsset.create({ data: {
+    imagekitFileId: 'delete-remaining-test', url: 'https://example.test/remaining.png', mimeType: 'image/png',
+  } });
+  const gallery = await db.gallery.create({ data: { name: 'Used-image deletion test', items: { create: [
+    { mediaAssetId: target.id, position: 0 }, { mediaAssetId: remaining.id, position: 1 },
+  ] } } });
+  const banner = await db.homepageBanner.create({ data: {
+    title: 'Used image test banner', mediaAssetId: target.id, status: 'PUBLISHED',
+  } });
+  const settings = await db.agencySettings.upsert({
+    where: { singleton: true }, create: { logoMediaId: target.id, footerMediaId: target.id, planningMediaId: target.id },
+    update: { logoMediaId: target.id, footerMediaId: target.id, planningMediaId: target.id },
+  });
+  await assert.rejects(repository.beginDelete(target.id, actor.id));
+  await repository.beginDelete(target.id, actor.id, true);
+  const asset = await repository.get(target.id);
+  assert.ok(asset.deletionPendingAt);
+  assert.equal(asset.used, false);
+  const items = await db.galleryItem.findMany({ where: { galleryId: gallery.id } });
+  assert.equal(items.length, 1);
+  assert.equal(items[0].mediaAssetId, remaining.id);
+  assert.equal(items[0].position, 0);
+  const withdrawn = await db.homepageBanner.findUniqueOrThrow({ where: { id: banner.id } });
+  assert.equal(withdrawn.status, 'DRAFT');
+  assert.equal(withdrawn.mediaAssetId, null);
+  const agency = await db.agencySettings.findUniqueOrThrow({ where: { id: settings.id } });
+  assert.equal(agency.logoMediaId, null);
+  assert.equal(agency.footerMediaId, null);
+  assert.equal(agency.planningMediaId, null);
+  await repository.finishDelete(target.id, actor.id);
+  assert.equal(await repository.get(target.id), null);
+  assert.ok(await repository.get(remaining.id));
 });

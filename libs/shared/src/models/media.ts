@@ -14,6 +14,8 @@ export interface MediaAssetDetails {
   height: number | null;
   defaultAltText: string | null;
   used: boolean;
+  deletionPendingAt?: UtcTimestamp | null;
+  references?: { label: string; count: number }[];
   createdAt: UtcTimestamp;
   updatedAt: UtcTimestamp;
 }

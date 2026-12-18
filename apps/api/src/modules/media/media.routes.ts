@@ -142,5 +142,11 @@ export function createMediaRouter(
       throw error;
     }
   });
+  router.delete('/:id', owner, async (request, response) => {
+    if (!request.admin) throw authenticationRequired();
+    const { detach } = parse(z.strictObject({ detach: z.literal('true').optional() }), request.query);
+    await service.remove(parse(z.uuid(), request.params.id), request.admin.id, detach === 'true');
+    response.status(204).end();
+  });
   return router;
 }

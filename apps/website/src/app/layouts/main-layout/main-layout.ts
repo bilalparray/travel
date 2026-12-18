@@ -1,4 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
+import { DOCUMENT, ViewportScroller } from '@angular/common';
 import { Router, RouterOutlet } from '@angular/router';
 import { Header } from '../header/header';
 import { Footer } from '../footer/footer';
@@ -58,4 +59,12 @@ import { FloatingContact } from './floating-contact';
 export class MainLayout {
   protected readonly router = inject(Router);
   protected readonly menuOpen = signal(false);
+
+  constructor() {
+    const document = inject(DOCUMENT);
+    inject(ViewportScroller).setOffset(() => {
+      const header = document.querySelector('app-header');
+      return [0, (header?.getBoundingClientRect().height ?? 0) + 16];
+    });
+  }
 }

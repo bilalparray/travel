@@ -26,8 +26,8 @@ interface ContentRow {
   subtitle?: string;
   ctaLabel?: string;
   ctaPath?: string;
-  mediaAssetId?: string;
-  mediaAsset?: { url: string };
+  mediaAssetId?: string | null;
+  mediaAsset?: { url: string } | null;
   youtubeId?: string;
   isShort?: boolean;
   icon?: BenefitIcon;

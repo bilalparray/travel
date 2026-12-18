@@ -50,6 +50,16 @@ export interface CustomerBooking {
   createdAt: string;
 }
 export interface AgencyEditableFields {
+  description?: string | null;
+  about?: string | null;
+  privacyPolicy?: string | null;
+  termsAndConditions?: string | null;
+  businessHours?: string | null;
+  footerHeading?: string | null;
+  footerMessage?: string | null;
+  contactMessage?: string | null;
+  footerMediaId?: string | null;
+  planningMediaId?: string | null;
   name: string | null;
   fullName: string | null;
   tagline: string | null;
@@ -64,6 +74,8 @@ export interface AgencyEditableFields {
   logoMediaId: string | null;
 }
 export interface AgencySettings extends AgencyEditableFields {
+  footerMedia?: { url: string } | null;
+  planningMedia?: { url: string } | null;
   id: string;
   updatedAt: string;
   logoUrl: string | null;

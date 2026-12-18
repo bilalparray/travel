@@ -263,7 +263,24 @@ try {
   assert.match(await html('/cars/valley-shuttle'), /INR 18\.35 per kilometre/);
   assert.match(await html('/about'), /About Us/);
   assert.match(await html('/contact'), /fixture@example.test/);
-  assert.match(await html('/privacy-policy'), /Development placeholder/);
+  const privacy = await html('/privacy-policy');
+  assert.match(privacy, /Information we collect/);
+  assert.match(privacy, /TukTuk Tours &amp; Travels/);
+  assert.match(await html('/terms-and-conditions'), /Booking requests and confirmation/);
+  settings.description = 'Configured agency description';
+  settings.about = 'Configured agency introduction';
+  settings.privacyPolicy = 'Configured privacy notice <script>unsafe()</script>';
+  settings.termsAndConditions = 'Configured booking terms';
+  settings.footerHeading = 'Configured footer heading';
+  settings.contactMessage = 'Configured contact message';
+  assert.match(await html('/about'), /Configured agency introduction/);
+  const customPrivacy = await html('/privacy-policy');
+  assert.match(customPrivacy, /Configured privacy notice/);
+  assert.doesNotMatch(customPrivacy, /<script>unsafe\(\)<\/script>/);
+  assert.match(await html('/terms-and-conditions'), /Configured booking terms/);
+  assert.match(await html('/contact'), /Configured contact message/);
+  assert.match(await html('/'), /Configured footer heading/);
+  for (const key of ['description', 'about', 'privacyPolicy', 'termsAndConditions', 'footerHeading', 'contactMessage']) delete settings[key];
   assert.match(await html('/packages/not-here', 404), /Page not found/);
   assert.match(await html('/unknown-route', 404), /Page not found/);
   assert.match(await html('/robots.txt'), /Sitemap: https:\/\/travel.example.test\/sitemap.xml/);
@@ -497,10 +514,33 @@ try {
     requests.length = 0;
     await page.goto(base + '/', { waitUntil: 'networkidle' });
     assert.deepEqual(requests.splice(0), [], 'Managed homepage hydration repeated public API requests.');
+    const hero = page.locator('app-homepage-banner .home-hero');
+    const originalHeight = (await hero.boundingBox()).height;
+    if (width === 1440) {
+      await page.mouse.move(0, 0);
+      await page.getByRole('heading', { name: 'Find your next stay' }).waitFor();
+      assert.equal((await hero.boundingBox()).height, originalHeight);
+    }
+    await page.getByRole('button', { name: 'Pause carousel' }).click();
+    await page.getByRole('button', { name: 'Show slide 1' }).click();
     assert.equal(await page.locator('iframe').count(), 0);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), String(width));
+    await page.evaluate(() => window.scrollTo(0, 600));
+    assert.ok(await page.locator('app-header').evaluate(el => Math.abs(el.getBoundingClientRect().top) < 1));
     assert.equal(await direct.getByRole('link', { name: 'Call Now' }).getAttribute('href'), 'tel:+12025550106');
     assert.equal(await whatsappText(), 'Hello, I would like to plan a trip.');
+    if (width >= 1024) {
+      assert.equal(await page.locator('app-header').getByRole('link', { name: 'WhatsApp', exact: true }).getAttribute('href'),
+        await direct.getByRole('link', { name: 'WhatsApp' }).getAttribute('href'));
+    }
+    if (width === 1440) {
+      await page.locator('app-header').getByRole('link', { name: 'Destinations', exact: true }).click();
+      await page.waitForURL('**/destinations');
+      await page.waitForFunction(() => window.scrollY === 0);
+      await page.goto(base + '/', { waitUntil: 'networkidle' });
+      await page.getByRole('button', { name: 'Pause carousel' }).click();
+      await page.getByRole('button', { name: 'Show slide 1' }).click();
+    }
     const footer = page.getByRole('contentinfo');
     assert.equal(await footer.getByRole('link', { name: 'Call Us', exact: true }).getAttribute('href'), 'tel:+12025550106');
     assert.equal(await footer.getByRole('link', { name: 'WhatsApp', exact: true }).getAttribute('href'),
@@ -511,16 +551,30 @@ try {
     assert.ok(await page.locator('#faq-title').evaluate(el => el.getBoundingClientRect().top < innerHeight));
     assert.equal(await footer.locator('.columns').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length),
       width === 360 ? 1 : width === 1440 ? 5 : 3);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    if (width >= 1024) {
+      await direct.waitFor({ state: 'hidden' });
+      assert.equal(await page.locator('.contact-space').evaluate(el => el.getBoundingClientRect().height), 0);
+    } else {
+      const [legalBox, dockBox] = await Promise.all([
+        footer.getByRole('navigation', { name: 'Legal' }).boundingBox(),
+        direct.boundingBox(),
+      ]);
+      assert.ok(legalBox.y + legalBox.height <= dockBox.y, `Footer links covered at ${width}px`);
+    }
     if (width < 1024) {
       const menu = page.getByRole('button', { name: 'Menu', exact: true });
       await menu.click();
       await direct.waitFor({ state: 'hidden' });
+      assert.equal(await page.locator('app-header').getByRole('link', { name: 'WhatsApp', exact: true }).getAttribute('href'),
+        await page.locator('.contact-dock a[href^="https://wa.me/"]').getAttribute('href'));
       await page.getByRole('button', { name: 'Close menu' }).click();
       await direct.waitFor({ state: 'visible' });
     }
     if (width === 360 || width === 1440) await capture('homepage-' + width);
     await page.getByRole('button', { name: 'Next slide' }).click();
     await page.getByRole('heading', { name: 'Find your next stay' }).waitFor();
+    assert.equal((await hero.boundingBox()).height, originalHeight);
     await page.keyboard.press('ArrowLeft');
     await page.getByRole('heading', { name: 'Explore the river valley' }).waitFor();
     await page.getByRole('button', { name: /Preview image 1/ }).click();

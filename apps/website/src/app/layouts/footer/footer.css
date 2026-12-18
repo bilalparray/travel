@@ -14,8 +14,8 @@ footer { font-size:.94rem; }
 svg { width:1.1rem; height:1.1rem; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round; stroke-linecap:round; }
 .columns { display:grid; grid-template-columns:1.45fr .84fr .89fr 1.08fr 1.14fr; gap:clamp(1.3rem,3vw,3.2rem); padding-block:clamp(3rem,5vw,5rem); }
 .columns > * { min-width:0; }
-.signature { display:inline-flex; align-items:center; gap:.7rem; font-size:2rem; letter-spacing:-.04em; line-height:1.2; }
-.signature img { width:2.75rem; height:2.75rem; object-fit:contain; }
+.signature { display:inline-flex; flex-direction:column; align-items:flex-start; gap:.85rem; max-width:100%; font-size:2rem; letter-spacing:-.04em; line-height:1.2; }
+.signature .agency-logo { display:block; width:12.5rem; max-width:100%; height:4.75rem; padding:.45rem .65rem; border-radius:.45rem; background:#fff; object-fit:contain; }
 .branding p,.contact p { margin-top:.8rem; line-height:1.65; white-space:pre-line; }
 .socials:not(:empty) { margin-top:1rem; }
 .socials a { display:grid; place-items:center; width:2.5rem; height:2.5rem; border-radius:50%; color:#efcd8e; background:#17413e; }

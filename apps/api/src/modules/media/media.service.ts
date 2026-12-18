@@ -9,6 +9,27 @@ export const mediaUnavailable = () =>
 
 export function createMediaService(repository: MediaRepository, provider?: ImageKitProvider) {
   return {
+    async remove(id: string, actor: string, detach = false) {
+      if (!provider) throw new HttpError(503, 'MEDIA_NOT_CONFIGURED', 'Image deletion is unavailable.');
+      const asset = await repository.beginDelete(id, actor, detach);
+      if (!asset) return;
+      try {
+        let alreadyAbsent = false;
+        try {
+          const details = await provider.metadata(asset.imagekitFileId);
+          const filename = details.filePath.split('/').at(-1) ?? '';
+          if (details.fileId !== asset.imagekitFileId || provider.deliveryUrl(details.filePath, filename) !== asset.url)
+            throw new Error('Image storage path does not match this deployment.');
+        } catch (error) {
+          if (error instanceof ImageKitFailure && error.status === 404) alreadyAbsent = true;
+          else throw error;
+        }
+        if (!alreadyAbsent) await provider.remove(asset.imagekitFileId);
+        await repository.finishDelete(id, actor);
+      } catch {
+        throw new HttpError(502, 'MEDIA_DELETE_PENDING', 'Image deletion is pending. Retry from the image details page.');
+      }
+    },
     async upload(file: Express.Multer.File, actor: string, maxBytes: number) {
       if (!provider) throw mediaUnavailable();
       const image = await decodeImage(file.buffer, maxBytes);

@@ -28,7 +28,7 @@ const enumNames = [
 ] as const;
 
 test('inquiries, bookings and tracking normalize national and international mobile numbers consistently', () => {
-  for (const [input, expected] of [['98765 43210', '+919876543210'], ['+1 (202) 555-0102', '+12025550102']]) {
+  for (const [input, expected] of [['98765 43210', '+919876543210'], ['919876543210', '+919876543210'], ['+1 (202) 555-0102', '+12025550102']]) {
     const contact = { name: 'Guest', phone: input };
     assert.equal(inquiryInput.parse({ ...contact, message: 'Example inquiry' }).phone, expected);
     assert.equal(publicBookingContactSchema.parse(contact).phone, expected);

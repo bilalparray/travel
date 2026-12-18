@@ -9,6 +9,7 @@ import { CardGrid, ContactAction } from '../../../shared/catalogue-ui';
 import { YoutubePlayer } from '../../../shared/youtube-player';
 import { HomepageBannerSlider } from './homepage-banner';
 import { HomepageGallery } from './homepage-gallery';
+import { resized } from '../../../core/image';
 
 @Component({
   imports: [RouterLink, CardGrid, ContactAction, YoutubePlayer, HomepageBannerSlider, HomepageGallery],
@@ -51,6 +52,15 @@ import { HomepageGallery } from './homepage-gallery';
     }
     <section class="site-container home-navigation" aria-label="Explore the catalogue">
       <div class="trip-finder">
+        <nav class="trip-shortcuts" aria-label="Browse travel services">
+          @for (link of selection; track link.kind) {
+            <a class="home-nav-link" [routerLink]="['/', link.kind]">
+              <span class="nav-icon !bg-white" aria-hidden="true">{{ link.icon }}</span>
+              <strong>{{ labels[link.kind] }}</strong>
+              <span class="ml-auto hidden sm:inline" aria-hidden="true">↗</span>
+            </a>
+          }
+        </nav>
         <form class="trip-search" (submit)="search($event, keyword.value, catalogue.value)">
           <label>
             Search the catalogue
@@ -66,20 +76,10 @@ import { HomepageGallery } from './homepage-gallery';
           </label>
           <button type="submit" class="button-primary">Search <span aria-hidden="true">↗</span></button>
         </form>
-        <div class="trip-shortcuts">
-          @for (link of selection; track link.kind) {
-            <a class="home-nav-link" [routerLink]="['/', link.kind]">
-              <span class="nav-icon" aria-hidden="true">{{ link.icon }}</span>
-              <span><strong class="block">{{ labels[link.kind] }}</strong>
-                <span class="text-xs text-muted">{{ link.short }}</span></span>
-              <span class="ml-auto hidden sm:inline" aria-hidden="true">↗</span>
-            </a>
-          }
-        </div>
       </div>
     </section>
     <div class="site-container grid gap-14 py-12 md:py-16">
-      <section class="grid gap-5" aria-labelledby="travel-styles">
+      <section class="travel-styles-section grid gap-6" aria-labelledby="travel-styles">
         <div class="section-title">
           <div>
             <h2 id="travel-styles">What kind of trip are you planning?</h2>
@@ -88,10 +88,12 @@ import { HomepageGallery } from './homepage-gallery';
         </div>
         <div class="travel-style-grid">
           @for (style of styles; track style.category) {
-            <a class="travel-style" [routerLink]="['/packages']" [queryParams]="{ category: style.category }">
-              <span class="nav-icon" aria-hidden="true">{{ style.icon }}</span>
-              <strong>{{ style.title }}</strong>
-              <span>{{ style.description }}</span>
+            <a [class]="'travel-style ' + style.category.toLowerCase()" [routerLink]="['/packages']" [queryParams]="{ category: style.category }">
+              <img [src]="styleImage(style.category, view)" alt="" loading="lazy" decoding="async" />
+              <div class="grid gap-1.5">
+                <strong>{{ style.title }}</strong>
+                <span class="text-sm leading-relaxed text-white">{{ style.description }}</span>
+              </div>
               <span class="style-arrow" aria-hidden="true">↗</span>
             </a>
           }
@@ -117,7 +119,7 @@ import { HomepageGallery } from './homepage-gallery';
       }
       <section class="planning-panel" aria-labelledby="planning-title">
         <div class="planning-photo">
-          <img src="/images/lake-planning.webp" alt="" width="1200" height="800" loading="lazy" decoding="async" />
+          <img [src]="imageUrl(view.settings.planningImage?.url || '/images/lake-planning.webp', 1200)" alt="" width="1200" height="800" loading="lazy" decoding="async" />
         </div>
         <div class="planning-copy">
           <h2 id="planning-title">Plan your trip with {{ view.settings.name }}</h2>
@@ -192,7 +194,7 @@ import { HomepageGallery } from './homepage-gallery';
       <section class="agency-band">
         <div>
           <h2>{{ section.heading || 'Find the right trip for you' }}</h2>
-          <p class="mt-3">{{ view.settings.tagline }}</p>
+          <p class="mt-3 long-copy">{{ view.settings.contactMessage || view.settings.tagline }}</p>
           <a class="text-link mt-5 inline-block" routerLink="/about">
             About {{ view.settings.name }} <span aria-hidden="true">↗</span>
           </a>
@@ -223,6 +225,7 @@ export class Home {
     { requireSync: true },
   );
   protected readonly selection = selection;
+  protected readonly imageUrl = resized;
   protected readonly labels = catalogueLabels;
   protected readonly styles: {
     category: PackageCategory;
@@ -239,6 +242,16 @@ export class Home {
     ...selection.map(({ kind }) => ({ type: kind, heading: null })),
     { type: 'contact', heading: null },
   ];
+  protected styleImage(category: PackageCategory, view: { home: PublicRead<PublicHome>; settings: PublicSettings }) {
+    const matching = view.home.data?.packages.find(item => item.category === category && item.cover);
+    if (matching?.cover) return resized(matching.cover.url, 720);
+    const banners = view.home.data?.content?.banners;
+    const image = category === 'CULTURAL' || category === 'HONEYMOON'
+      ? view.settings.planningImage?.url || banners?.[1]?.image.url
+      : banners?.[0]?.image.url;
+    return resized(image || (category === 'CULTURAL' || category === 'HONEYMOON'
+      ? '/images/lake-planning.webp' : '/images/valley-hero-800.webp'), 720);
+  }
   protected readonly benefitIcons: Record<BenefitIcon, string> = { compass: '✧', map: '◇', calendar: '▦', car: '↗' };
   protected readonly headings = {
     destinations: 'Find a place to go',

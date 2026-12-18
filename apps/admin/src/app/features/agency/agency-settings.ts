@@ -3,6 +3,7 @@ import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import type { AgencyEditableFields, AgencySettings, MediaAssetDetails } from '@tuktuk/shared';
+import { normalizeCustomerPhone } from '@tuktuk/shared';
 import { MessageService } from 'primeng/api';
 import { DialogModule } from 'primeng/dialog';
 import { finalize } from 'rxjs';
@@ -12,6 +13,8 @@ import { apiErrorMessage } from '../../shared/ui/admin-feedback';
 import { ErrorState, LoadingState, PageHeader } from '../../shared/ui/states';
 import { MediaBrowser } from '../media/media-browser';
 import { MediaUploader } from '../media/media-uploader';
+
+type SettingsImage = 'logo' | 'footer' | 'planning';
 
 @Component({
   imports: [ReactiveFormsModule, DialogModule, ErrorState, LoadingState, PageHeader, MediaBrowser, MediaUploader],
@@ -30,11 +33,18 @@ export class AgencySettingsPage {
   protected readonly saving = signal(false);
   protected readonly preview = signal<string | null>(null);
   protected readonly logoChange = signal<{ id: string | null } | null>(null);
+  protected readonly otherImages = signal<Partial<Record<'footer' | 'planning', { id: string | null; url: string | null }>>>({});
+  protected readonly imageTarget = signal<SettingsImage>('logo');
+  protected readonly contentImageTargets = ['footer', 'planning'] as const;
   protected readonly picking = signal(false);
   protected readonly uploading = signal(false);
   protected readonly form = inject(FormBuilder).nonNullable.group({
     name: ['', Validators.maxLength(120)], fullName: ['', Validators.maxLength(200)],
     tagline: ['', Validators.maxLength(250)], address: ['', Validators.maxLength(2000)],
+    description: ['', Validators.maxLength(2000)], about: ['', Validators.maxLength(12000)],
+    privacyPolicy: ['', Validators.maxLength(30000)], termsAndConditions: ['', Validators.maxLength(30000)],
+    businessHours: ['', Validators.maxLength(500)], footerHeading: ['', Validators.maxLength(160)],
+    footerMessage: ['', Validators.maxLength(500)], contactMessage: ['', Validators.maxLength(1000)],
     phone: '', whatsapp: '', email: ['', [Validators.email, Validators.maxLength(254)]],
     websiteUrl: '', facebookUrl: '', instagramUrl: '', youtubeUrl: '',
   });
@@ -57,20 +67,56 @@ export class AgencySettingsPage {
       name: row.name ?? '', fullName: row.fullName ?? '', tagline: row.tagline ?? '', address: row.address ?? '',
       phone: row.phone ?? '', whatsapp: row.whatsapp ?? '', email: row.email ?? '', websiteUrl: row.websiteUrl ?? '',
       facebookUrl: row.facebookUrl ?? '', instagramUrl: row.instagramUrl ?? '', youtubeUrl: row.youtubeUrl ?? '',
+      description: row.description ?? '', about: row.about ?? '', privacyPolicy: row.privacyPolicy ?? '',
+      termsAndConditions: row.termsAndConditions ?? '', businessHours: row.businessHours ?? '',
+      footerHeading: row.footerHeading ?? '', footerMessage: row.footerMessage ?? '', contactMessage: row.contactMessage ?? '',
     });
     this.logoChange.set(null);
+    this.otherImages.set({});
     this.preview.set(row.logoMedia?.url ?? row.logoUrl);
   }
 
   protected select(asset: MediaAssetDetails | null) {
-    this.logoChange.set({ id: asset?.id ?? null });
-    this.preview.set(asset?.url ?? null);
+    const target = this.imageTarget();
+    if (target === 'logo') {
+      this.logoChange.set({ id: asset?.id ?? null });
+      this.preview.set(asset?.url ?? null);
+    } else {
+      this.otherImages.update(images => ({ ...images, [target]: { id: asset?.id ?? null, url: asset?.url ?? null } }));
+    }
     this.picking.set(false);
+  }
+
+  protected pickImage(target: SettingsImage) {
+    this.imageTarget.set(target);
+    this.picking.set(true);
+  }
+
+  protected removeImage(target: SettingsImage) {
+    this.imageTarget.set(target);
+    this.select(null);
+  }
+
+  protected imagePreview(target: 'footer' | 'planning') {
+    const change = this.otherImages()[target];
+    if (change) return change.url;
+    return this.settings()?.[target === 'footer' ? 'footerMedia' : 'planningMedia']?.url ?? null;
+  }
+
+  protected normalizePhone(field: 'phone' | 'whatsapp') {
+    const control = this.form.controls[field];
+    const normalized = normalizeCustomerPhone(control.value);
+    if (normalized && normalized !== control.value) {
+      control.setValue(normalized);
+      control.markAsDirty();
+    }
   }
 
   protected save() {
     const row = this.settings();
     if (!row || this.saving() || this.uploading()) return;
+    this.normalizePhone('phone');
+    this.normalizePhone('whatsapp');
     if (this.form.invalid) { this.form.markAllAsTouched(); return; }
     const change: Partial<AgencyEditableFields> = {};
     for (const key of Object.keys(this.form.controls) as (keyof typeof this.form.controls)[]) {
@@ -79,6 +125,9 @@ export class AgencySettingsPage {
     }
     const logo = this.logoChange();
     if (logo) change.logoMediaId = logo.id;
+    const images = this.otherImages();
+    if (images.footer) change.footerMediaId = images.footer.id;
+    if (images.planning) change.planningMediaId = images.planning.id;
     if (!Object.keys(change).length) return;
     this.saving.set(true);
     this.saveError.set('');

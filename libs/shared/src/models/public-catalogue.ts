@@ -20,6 +20,16 @@ export interface PublicImage {
 }
 
 export interface PublicSettings {
+  description?: string | null;
+  about?: string | null;
+  privacyPolicy?: string | null;
+  termsAndConditions?: string | null;
+  businessHours?: string | null;
+  footerHeading?: string | null;
+  footerMessage?: string | null;
+  contactMessage?: string | null;
+  footerImage?: PublicImage | null;
+  planningImage?: PublicImage | null;
   footer?: { destinations: PublicDestinationLink[]; hasFaqs: boolean };
   name: string;
   fullName: string;

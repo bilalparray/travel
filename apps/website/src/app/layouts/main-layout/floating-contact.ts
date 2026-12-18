@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { PageContact } from '../../core/contact-context';
 import { callLink, whatsAppLink } from '../../core/contact-links';
@@ -9,7 +9,7 @@ import { PublicApi } from '../../core/public-api';
   template: `
     @if (phone() || whatsapp()) {
       <div class="contact-space" aria-hidden="true"></div>
-      <nav class="contact-dock" [class.menu-open]="menuOpen()" aria-label="Direct contact">
+      <nav class="contact-dock" [class.menu-open]="menuOpen()" [class.footer-visible]="footerVisible()" aria-label="Direct contact">
         @if (phone(); as url) {
           <a class="contact-call" [href]="url">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -32,7 +32,7 @@ import { PublicApi } from '../../core/public-api';
   `,
   styles: `
     :host { --dock-height: calc(4.75rem + env(safe-area-inset-bottom, 0px)); }
-    .contact-space { height: var(--dock-height); background: var(--deep-teal); }
+    .contact-space { height: var(--dock-height); background: #082e2c; }
     .contact-dock {
       position: fixed; z-index: 30; inset: auto 0 0; display: flex; gap: .65rem;
       padding: .75rem max(.75rem, env(safe-area-inset-right, 0px))
@@ -56,7 +56,7 @@ import { PublicApi } from '../../core/public-api';
         background: transparent; border: 0; box-shadow: none;
       }
       .contact-dock a { justify-content: flex-start; box-shadow: 0 5px 18px #0e34333b; }
-      .contact-space { height: 6.5rem; }
+      .contact-space, .contact-dock.footer-visible { display: none; }
     }
   `,
 })
@@ -66,4 +66,18 @@ export class FloatingContact {
   private readonly context = inject(PageContact).current;
   protected readonly phone = computed(() => callLink(this.settings()?.phone));
   protected readonly whatsapp = computed(() => whatsAppLink(this.settings()?.whatsapp, this.context()?.context));
+  protected readonly footerVisible = signal(false);
+
+  constructor() {
+    const destroy = inject(DestroyRef);
+    afterNextRender(() => {
+      const footer = document.querySelector('app-footer .columns') ?? document.querySelector('app-footer');
+      if (!footer) return;
+      const observer = new IntersectionObserver(entries => {
+        this.footerVisible.set(entries.some(entry => entry.isIntersecting));
+      });
+      observer.observe(footer);
+      destroy.onDestroy(() => observer.disconnect());
+    });
+  }
 }

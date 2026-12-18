@@ -25,7 +25,9 @@ export function createAdminAgencyRouter(config: AuthConfig, auth: AuthRepository
     next();
   }, adminRequestProtection(config),
   requireAdmin(createAuthService(config, auth), createCookies(config).names.access),
-  requireAdminRole('OWNER'), json({ limit: '24kb', inflate: false }));
+  requireAdminRole('OWNER'));
+  router.use('/settings', json({ limit: '384kb', inflate: false }));
+  router.use(['/inquiries', '/customers', '/vehicle-categories'], json({ limit: '24kb', inflate: false }));
   router.get('/inquiries', async (req, res) => { res.json(await service.inquiries(parse(inquiryFilters, req.query))); });
   router.post('/inquiries', async (req, res) => {
     res.status(201).json(await service.createInquiry(parse(assistedInquiry, req.body), actor(req)));

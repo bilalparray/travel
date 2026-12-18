@@ -1,11 +1,11 @@
 ﻿<footer aria-label="Website footer">
   @if (settings(); as brand) {
     <section class="invitation" aria-labelledby="footer-invite">
-      <img src="/images/lake-planning.webp" loading="lazy" decoding="async" alt="" class="landscape" />
+      <img [src]="imageUrl(brand.footerImage?.url || '/images/lake-planning.webp', 1600)" loading="lazy" decoding="async" alt="" class="landscape" />
       <div class="site-container invite-inner">
         <div>
-          <h2 id="footer-invite">Ready for your next adventure?</h2>
-          <p>Tell us where you’d like to go. Let’s plan the journey together.</p>
+          <h2 id="footer-invite">{{ brand.footerHeading || 'Ready for your next adventure?' }}</h2>
+          <p>{{ brand.footerMessage || 'Tell us where you’d like to go. Let’s plan the journey together.' }}</p>
         </div>
         <div class="actions">
           @if (call(); as url) {
@@ -30,12 +30,12 @@
       <div class="columns">
         <section class="branding" aria-label="Agency">
           <a class="signature" routerLink="/">
-            @if (brand.logo?.url || brand.logoUrl; as logo) {
-              <img [src]="logo" alt="" width="44" height="44" loading="lazy" />
+            @if (logoSource(); as logo) {
+              <img class="agency-logo" [src]="logo" alt="" width="200" height="76" loading="lazy" />
             }
-            {{ brand.name }}
+            <span>{{ brand.name }}</span>
           </a>
-          @if (brand.tagline) { <p>{{ brand.tagline }}</p> }
+          @if (brand.description || brand.tagline) { <p>{{ brand.description || brand.tagline }}</p> }
           <div class="socials">
             @for (item of socials; track item.key) {
               @if (brand.socialLinks[item.key]; as url) {
@@ -65,6 +65,7 @@
         <section class="contact" aria-label="Contact information"><h3>Get in touch</h3>
           <address>
             @if (brand.address) { <p>{{ brand.address }}</p> }
+            @if (brand.businessHours) { <p>{{ brand.businessHours }}</p> }
             @if (call(); as url) { <a [href]="url">{{ brand.phone }}</a> }
             @if (brand.email) { <a [href]="'mailto:' + brand.email">{{ brand.email }}</a> }
             @if (whatsapp(); as url) { <a [href]="url" target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a> }

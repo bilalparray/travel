@@ -66,15 +66,15 @@ import { MediaService } from './media.service';
             <article class="media-card">
               <app-media-preview [asset]="asset" />
               <strong>{{ asset.defaultAltText || 'Image without alt text' }}</strong>
-              <small>{{ asset.used ? 'Used' : 'Unused' }} · {{ asset.mimeType }}</small>
+              <small>{{ asset.deletionPendingAt ? 'Deletion pending' : asset.used ? 'Used' : 'Unused' }} · {{ asset.mimeType }}</small>
               @if (picker()) {
                 <button
                   type="button"
                   class="admin-action"
-                  [disabled]="excluded().includes(asset.id)"
+                  [disabled]="excluded().includes(asset.id) || !!asset.deletionPendingAt"
                   (click)="picked.emit(asset)"
                 >
-                  {{ excluded().includes(asset.id) ? 'Selected' : 'Select image' }}
+                  {{ asset.deletionPendingAt ? 'Deletion pending' : excluded().includes(asset.id) ? 'Selected' : 'Select image' }}
                 </button>
               } @else {
                 <a class="admin-action" [routerLink]="['/media', asset.id]">View image</a>

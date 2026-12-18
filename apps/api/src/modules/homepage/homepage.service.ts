@@ -101,7 +101,7 @@ export function createHomepageService(db: PrismaClient) {
         switch (input.kind) {
           case 'banners': {
             const asset = await tx.mediaAsset.findUnique({ where: { id: input.mediaAssetId } });
-            if (!asset || !/^image\/(jpeg|png|webp|avif|gif)$/.test(asset.mimeType) || !image(asset, input.title))
+            if (!asset || asset.deletionPendingAt || !/^image\/(jpeg|png|webp|avif|gif)$/.test(asset.mimeType) || !image(asset, input.title))
               throw invalid('Select an image from the media library.');
             if (input.status === 'PUBLISHED' && input.ctaPath && !await catalogueCtaAvailable(tx, input.ctaPath))
               throw invalid('Select a published catalogue page or a supported listing.');

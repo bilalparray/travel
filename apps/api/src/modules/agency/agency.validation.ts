@@ -5,6 +5,10 @@ const optionalPhone = z.preprocess(
   (value) => typeof value === 'string' && !value.trim() ? undefined : value,
   phone.optional(),
 );
+const optionalBusinessPhone = z.preprocess(
+  value => typeof value === 'string' && !value.trim() ? undefined : value,
+  customerPhone.optional(),
+);
 const contact = { name: contactName, phone: optionalPhone, email: optionalEmail };
 const hasChannel = (value: { phone?: string; email?: string }) => Boolean(value.phone || value.email);
 const inquiryFields = {
@@ -57,9 +61,14 @@ const nullableLink = z.union([link, z.literal(''), z.null()]).transform((value) 
 export const settingsUpdate = z.strictObject({
   updatedAt: timestamp,
   name: nullableText(120), fullName: nullableText(200), tagline: nullableText(250),
+  description: nullableText(2000), about: nullableText(12000),
+  privacyPolicy: nullableText(30000), termsAndConditions: nullableText(30000),
+  businessHours: nullableText(500), footerHeading: nullableText(160), footerMessage: nullableText(500),
+  contactMessage: nullableText(1000), footerMediaId: z.uuid().nullable().optional(),
+  planningMediaId: z.uuid().nullable().optional(),
   address: nullableText(2000), logoMediaId: z.uuid().nullable().optional(),
   email: z.union([z.null(), optionalEmail]).transform((value) => value ?? null).optional(),
-  phone: z.union([z.null(), optionalPhone]).transform((value) => value ?? null).optional(),
-  whatsapp: z.union([z.null(), optionalPhone]).transform((value) => value ?? null).optional(),
+  phone: z.union([z.null(), optionalBusinessPhone]).transform((value) => value ?? null).optional(),
+  whatsapp: z.union([z.null(), optionalBusinessPhone]).transform((value) => value ?? null).optional(),
   websiteUrl: nullableLink, facebookUrl: nullableLink, instagramUrl: nullableLink, youtubeUrl: nullableLink,
 }).refine((value) => Object.entries(value).some(([key, field]) => key !== 'updatedAt' && field !== undefined));
