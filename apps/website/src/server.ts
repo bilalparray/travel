@@ -5,7 +5,7 @@ import {
   writeResponseToNodeResponse,
 } from '@angular/ssr/node';
 import express from 'express';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { PUBLIC_CATALOGUES, type PublicSitemapPage } from '@tuktuk/shared';
 import type { SiteRuntime } from './app/core/public-api';
 
@@ -46,9 +46,16 @@ const runtime: SiteRuntime = {
 };
 
 app.use((_req, res, next) => {
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'X-Frame-Options': 'SAMEORIGIN',
+  });
   if (!runtime.indexing) res.set('X-Robots-Tag', 'noindex, nofollow');
   next();
 });
+
+app.get('/healthz', (_req, res) => res.set('Cache-Control', 'no-store').json({ status: 'ok' }));
 
 app.get('/robots.txt', (_req, res) => {
   res
@@ -108,6 +115,7 @@ const submissionPaths: Record<string, string> = {
   '/api/v1/public/bookings': '/bookings',
   '/api/v1/public/bookings/track': '/bookings/track',
   '/api/v1/public/inquiries': '/inquiries',
+  '/api/v1/public/reviews': '/reviews',
 };
 app.post(Object.keys(submissionPaths), (req, res, next) => {
   res.set('Cache-Control', 'private, no-store').set('X-Robots-Tag', 'noindex');
@@ -115,7 +123,7 @@ app.post(Object.keys(submissionPaths), (req, res, next) => {
     res.status(415).json({ error: { message: 'Use a JSON request.' } });
     return;
   }
-  express.text({ type: 'application/json', limit: '8kb', inflate: false })(req, res, (error) => {
+  express.text({ type: 'application/json', limit: req.path === '/api/v1/public/reviews' ? '12kb' : '8kb', inflate: false })(req, res, (error) => {
     if (!error) return next();
     res.status(error.status === 413 ? 413 : 400).json({ error: { message: 'Invalid request body.' } });
   });
@@ -150,7 +158,7 @@ app.use('/api/v1/public', async (req, res) => {
   }
   const relative = req.url;
   if (
-    !/^\/(?:home|settings|destinations|packages|hotels|cars)(?:\/[a-z0-9-]+)?(?:\?[^#]*)?$/.test(
+    !/^\/(?:home|settings|destinations|packages|hotels|cars|reviews)(?:\/[a-z0-9-]+)?(?:\?[^#]*)?$/.test(
       relative,
     ) ||
     relative.length > 2048
@@ -177,6 +185,13 @@ app.use(
     maxAge: '1y',
     index: false,
     redirect: false,
+    setHeaders: (response, file) => {
+      // Only fingerprinted build assets can be cached immutably across releases.
+      const name = basename(file);
+      response.setHeader('Cache-Control', /-[A-Z0-9]{8,}\.(?:js|css|woff2?)$/i.test(name)
+        ? 'public, max-age=31536000, immutable'
+        : 'public, max-age=0, must-revalidate');
+    },
   }),
 );
 
@@ -197,13 +212,29 @@ app.use((req, res, next) => {
  */
 if (isMainModule(import.meta.url) || process.env['pm_id']) {
   const port = Number(process.env['PORT'] || 4200);
-  app.listen(port, (error) => {
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid website PORT.');
+  const production = process.env['NODE_ENV'] === 'production';
+  if (production) {
+    const hosts = (process.env['NG_ALLOWED_HOSTS'] ?? '').split(',').map(value => value.trim()).filter(Boolean);
+    if (!siteOrigin || !process.env['PUBLIC_SERVER_API_BASE'] || !hosts.length || hosts.some(host => host.includes('*'))) {
+      throw new Error('Production requires PUBLIC_SITE_ORIGIN, PUBLIC_SERVER_API_BASE and explicit NG_ALLOWED_HOSTS.');
+    }
+  }
+  const host = process.env['HOST'] || (production ? '127.0.0.1' : '0.0.0.0');
+  const server = app.listen(port, host, (error) => {
     if (error) {
       throw error;
     }
 
     console.log(`Node Express server listening on http://localhost:${port}`);
   });
+  const stop = () => {
+    const deadline = setTimeout(() => server.closeAllConnections(), 30_000);
+    deadline.unref();
+    server.close(() => clearTimeout(deadline));
+  };
+  process.once('SIGINT', stop);
+  process.once('SIGTERM', stop);
 }
 
 /**

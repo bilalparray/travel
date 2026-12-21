@@ -3,6 +3,7 @@ import { Component, computed, DestroyRef, inject, input, output, signal } from '
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   MEDIA_IMAGE_TYPES,
+  externalImageUrl,
   MEDIA_UPLOAD_CONCURRENCY,
   type MediaAssetDetails,
 } from '@tuktuk/shared';
@@ -29,6 +30,30 @@ interface UploadEntry {
     <button type="button" class="admin-action" [disabled]="disabled()" (click)="open()">
       Upload images
     </button>
+    <button type="button" class="admin-action" [disabled]="disabled() || busy()" (click)="openExternal()">
+      Add image link
+    </button>
+    <p-dialog header="Add external image" [modal]="true" [visible]="linkOpen()"
+      (visibleChange)="linkOpen.set($event)" [closable]="!busy()" [closeOnEscape]="!busy()"
+      [style]="{ width: 'min(38rem, 94vw)' }">
+      @if (linkOpen()) {
+        <div class="media-editor grid gap-3">
+          <p>Use a direct HTTPS image URL that you have permission to display. The image stays with its external host.</p>
+          <label>Image URL <input #link type="url" maxlength="2048" placeholder="https://images.unsplash.com/..." [disabled]="busy()" (input)="linkPreview.set(null); linkSize.set(null)" /></label>
+          <button class="admin-action" type="button" [disabled]="busy()" (click)="previewLink(link.value)">Preview image</button>
+          @if (linkPreview(); as url) {
+            <img [src]="url" referrerpolicy="no-referrer" alt="External image preview" class="max-h-56 max-w-full object-contain"
+              (load)="externalLoaded($event)" (error)="linkSize.set(null); linkError.set('The image could not be loaded. Check the direct URL.')" />
+          }
+          <label>Alt text <input #alt maxlength="500" [disabled]="busy()" /></label>
+          <label>Image format
+            <select #format [disabled]="busy()"><option value="image/jpeg">JPEG</option><option value="image/png">PNG</option><option value="image/webp">WebP</option></select>
+          </label>
+          @if (linkError()) { <p role="alert">{{ linkError() }}</p> }
+          <button type="button" class="admin-action" [disabled]="busy() || !linkSize()" (click)="saveLink(alt.value, format.value)">Save image link</button>
+        </div>
+      }
+    </p-dialog>
     <p-dialog
       header="Upload images"
       [modal]="true"
@@ -130,6 +155,10 @@ export class MediaUploader {
   private readonly destroyRef = inject(DestroyRef);
   private nextId = 0;
   protected readonly visible = signal(false);
+  protected readonly linkOpen = signal(false);
+  protected readonly linkPreview = signal<string | null>(null);
+  protected readonly linkSize = signal<{ width: number; height: number } | null>(null);
+  protected readonly linkError = signal('');
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly limits = signal<{ maxFileBytes: number; maxBatchSize: number } | null>(null);
@@ -154,6 +183,46 @@ export class MediaUploader {
           this.error.set(
             apiErrorMessage(error, 'Could not load upload limits. Close and try again.'),
           ),
+      });
+  }
+
+  protected previewLink(value: string) {
+    const url = externalImageUrl(value);
+    if (url !== this.linkPreview()) this.linkSize.set(null);
+    this.linkError.set(url ? '' : 'Enter a valid public HTTPS image URL.');
+    this.linkPreview.set(url);
+  }
+
+  protected openExternal() {
+    this.linkPreview.set(null);
+    this.linkSize.set(null);
+    this.linkError.set('');
+    this.linkOpen.set(true);
+  }
+
+  protected externalLoaded(event: Event) {
+    const image = event.target as HTMLImageElement;
+    this.linkSize.set({ width: image.naturalWidth, height: image.naturalHeight });
+    this.linkError.set('');
+  }
+
+  protected saveLink(alt: string, mimeType: string) {
+    const url = this.linkPreview();
+    const dimensions = this.linkSize();
+    if (!url || !dimensions || this.busy()) return;
+    this.busy.set(true);
+    this.uploading.emit(true);
+    this.service.external({url, mimeType, defaultAltText: alt.trim() || null, ...dimensions})
+      .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => { this.busy.set(false); this.uploading.emit(false); }))
+      .subscribe({
+        next: asset => {
+          this.linkOpen.set(false);
+          this.linkPreview.set(null);
+          this.linkSize.set(null);
+          this.notifications.show('success', 'Image link added');
+          this.uploaded.emit(asset);
+        },
+        error: error => this.linkError.set(apiErrorMessage(error, 'Could not save image link.')),
       });
   }
 

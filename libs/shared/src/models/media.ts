@@ -14,6 +14,7 @@ export interface MediaAssetDetails {
   height: number | null;
   defaultAltText: string | null;
   used: boolean;
+  source?: 'IMAGEKIT' | 'EXTERNAL';
   deletionPendingAt?: UtcTimestamp | null;
   references?: { label: string; count: number }[];
   createdAt: UtcTimestamp;
@@ -54,6 +55,17 @@ export interface GalleryChange {
 export type DestinationGalleryInput = GalleryChange;
 
 export const IMAGE_WIDTH = { thumbnail: 320, gallery: 640, card: 800, hero: 1920 } as const;
+
+export function externalImageUrl(value: string): string | null {
+  try {
+    const url = new URL(value.trim());
+    const host = url.hostname.toLowerCase().replace(/\.$/, '');
+    if (url.protocol !== 'https:' || url.username || url.password || url.port ||
+        !host.includes('.') || !/[a-z]/.test(host) || host.endsWith('.local') ||
+        host.endsWith('.localhost') || host.endsWith('.internal') || host.startsWith('[')) return null;
+    return url.href;
+  } catch { return null; }
+}
 
 export function imageKitVariant(url: string, size: keyof typeof IMAGE_WIDTH): string {
   const parsed = new URL(url);

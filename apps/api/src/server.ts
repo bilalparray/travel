@@ -19,7 +19,8 @@ const config = loadAuthConfig();
 const prisma = createPrismaClient();
 const repository = createAuthRepository(prisma);
 const mediaConfig = loadMediaConfig();
-createApp(
+let shuttingDown = false;
+const server = createApp(
   { config, repository },
   createDestinationRepository(prisma),
   {
@@ -34,6 +35,34 @@ createApp(
   createBookingService(prisma),
   createAgencyService(prisma),
   createHomepageService(prisma),
-).listen(env.PORT, () => {
+  async () => {
+    if (shuttingDown) return false;
+    // Select known current model columns as well as confirming a usable owner.
+    const [settings, owner, homepage] = await Promise.all([
+      prisma.agencySettings.findUnique({ where: { singleton: true }, select: { id: true, footerMediaId: true } }),
+      prisma.adminAccount.findFirst({ where: { role: 'OWNER', disabledAt: null }, select: { id: true } }),
+      prisma.homepageSettings.findUnique({ where: { singleton: true }, select: { id: true } }),
+    ]);
+    return !!settings && !!owner && !!homepage;
+  },
+  prisma,
+).listen(env.PORT, env.HOST, () => {
   console.info(`API listening on port ${env.PORT}`);
 });
+
+function shutdown() {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  const deadline = setTimeout(() => {
+    server.closeAllConnections();
+    process.exitCode = 1;
+  }, 30_000);
+  deadline.unref();
+  server.close(async error => {
+    clearTimeout(deadline);
+    try { await prisma.$disconnect(); } catch { process.exitCode = 1; }
+    if (error) process.exitCode = 1;
+  });
+}
+process.once('SIGTERM', shutdown);
+process.once('SIGINT', shutdown);

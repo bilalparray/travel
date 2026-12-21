@@ -18,6 +18,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "npm run build:shared && npm run test --workspaces --if-present",
+    "test:postgres": "node scripts/test-postgres.mjs",
+    "test:browser": "node apps/website/tests/website.browser.mjs",
     "db:generate": "npm run db:generate -w api --",
     "db:migrate": "npm run db:migrate -w api --",
     "db:studio": "npm run db:studio -w api --",
@@ -32,15 +34,17 @@
     "build:api": "npm run build:shared && npm run build -w api"
   },
   "devDependencies": {
-    "concurrently": "^9.2.1",
-    "eslint": "^10.0.0",
     "@eslint/js": "^10.0.0",
     "angular-eslint": "^21.0.0",
-    "typescript-eslint": "^8.0.0",
+    "concurrently": "^9.2.1",
+    "eslint": "^10.0.0",
+    "playwright-core": "^1.65.2",
     "prettier": "^3.6.0",
-    "typescript": "~5.9.3"
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.0.0"
   },
   "overrides": {
+    "semver@^7": "7.8.6",
     "@prisma/config": {
       "effect": "^3.22.6"
     }

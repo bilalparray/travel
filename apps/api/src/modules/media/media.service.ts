@@ -10,10 +10,14 @@ export const mediaUnavailable = () =>
 export function createMediaService(repository: MediaRepository, provider?: ImageKitProvider) {
   return {
     async remove(id: string, actor: string, detach = false) {
-      if (!provider) throw new HttpError(503, 'MEDIA_NOT_CONFIGURED', 'Image deletion is unavailable.');
       const asset = await repository.beginDelete(id, actor, detach);
       if (!asset) return;
       try {
+        if (asset.imagekitFileId === null) {
+          await repository.finishDelete(id, actor);
+          return;
+        }
+        if (!provider) throw new Error('Image storage is unavailable.');
         let alreadyAbsent = false;
         try {
           const details = await provider.metadata(asset.imagekitFileId);

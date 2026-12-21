@@ -27,6 +27,8 @@ import { createAdminAgencyRouter, createPublicInquiryRouter } from './modules/ag
 import type { AgencyService } from './modules/agency/agency.service.js';
 import { createHomepageRouter } from './modules/homepage/homepage.routes.js';
 import type { HomepageService } from './modules/homepage/homepage.service.js';
+import { createAdminReviewRouter, createPublicReviewRouter } from './modules/reviews/review.routes.js';
+import type { PrismaClient } from './generated/prisma/client.js';
 
 export function createApp(
   auth?: { config: AuthConfig; repository: AuthRepository },
@@ -39,9 +41,21 @@ export function createApp(
   bookings?: BookingService,
   agency?: AgencyService,
   homepage?: HomepageService,
+  readiness?: () => Promise<boolean>,
+  reviews?: PrismaClient,
 ) {
   const app = express();
   app.disable('x-powered-by');
+  if (env.TRUSTED_PROXIES.length) app.set('trust proxy', env.TRUSTED_PROXIES);
+  app.use((_request, response, next) => {
+    response.set({
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer',
+      'X-Frame-Options': 'DENY',
+      'Cache-Control': 'no-store',
+    });
+    next();
+  });
   const adminOrigins = auth?.config.AUTH_ALLOWED_ORIGINS ?? [env.ADMIN_URL];
   const authPath = `${API_PREFIX}/auth`;
   const destinationsPath = `${API_PREFIX}/admin/destinations`;
@@ -61,6 +75,10 @@ export function createApp(
     }),
   );
   app.use(cookieParser());
+  if (reviews) {
+    app.use(`${API_PREFIX}/public/reviews`, createPublicReviewRouter(reviews, env.WEBSITE_URL));
+    if (auth) app.use(`${API_PREFIX}/admin/reviews`, createAdminReviewRouter(reviews, auth.config, auth.repository));
+  }
   if (auth && homepage) app.use(`${API_PREFIX}/admin/website`, createHomepageRouter(auth.config, auth.repository, homepage));
   if (agency) {
     app.use(`${API_PREFIX}/public/inquiries`, createPublicInquiryRouter(new URL(env.WEBSITE_URL).origin, agency),
@@ -79,14 +97,29 @@ export function createApp(
   if (auth && cars) app.use(carsPath, createCarRouter(auth.config, auth.repository, cars));
   app.use(destinationsPath, express.json({ limit: '384kb' }));
   app.use(express.json({ limit: '16kb' }));
-  app.get(`${API_PREFIX}/openapi.json`, (_request, response) => response.json(openApiDocument));
-  app.use(`${API_PREFIX}/docs`, swaggerUi.serve, swaggerUi.setup(openApiDocument));
+  if (env.NODE_ENV !== 'production') {
+    app.get(`${API_PREFIX}/openapi.json`, (_request, response) => response.json(openApiDocument));
+    app.use(`${API_PREFIX}/docs`, swaggerUi.serve, swaggerUi.setup(openApiDocument));
+  }
   app.use(API_PREFIX, apiRouter);
+  app.get(`${API_PREFIX}/ready`, async (_request, response) => {
+    let ready = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      ready = readiness ? await Promise.race([
+        readiness(),
+        new Promise<boolean>(resolve => { timer = setTimeout(() => resolve(false), 5000); }),
+      ]) : false;
+    } catch { /* Do not expose database errors. */ }
+    finally { clearTimeout(timer); }
+    response.status(ready ? 200 : 503).json({ status: ready ? 'ready' : 'unavailable' });
+  });
   if (auth) app.use(authPath, createAuthRouter(auth.config, auth.repository));
   if (auth && destinations) {
     app.use(destinationsPath, createDestinationRouter(auth.config, auth.repository, destinations));
   }
   if (auth && media) app.use(mediaPath, createMediaRouter(auth.config, auth.repository, media));
+  app.use((_request, _response, next) => next(new HttpError(404, 'NOT_FOUND', 'Endpoint not found.')));
   app.use(handleError);
   return app;
 }

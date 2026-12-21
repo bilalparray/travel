@@ -37,6 +37,9 @@ export function loadMediaConfig(source: NodeJS.ProcessEnv = process.env) {
   if (values.IMAGEKIT_FOLDER !== prefix && !values.IMAGEKIT_FOLDER.startsWith(prefix + '/')) {
     throw new Error('ImageKit folder must match the deployment environment.');
   }
+  if (production && (!values.IMAGEKIT_PRIVATE_KEY || !values.IMAGEKIT_URL_ENDPOINT)) {
+    throw new Error('ImageKit credentials and endpoint are required in production.');
+  }
   return {
     privateKey: values.IMAGEKIT_PRIVATE_KEY,
     endpoint: values.IMAGEKIT_URL_ENDPOINT?.replace(/\/$/, ''),

@@ -244,11 +244,18 @@ export function createPublicRepository(prisma: PrismaClient) {
           orderBy: [...featured],
           take: 4,
         });
+        const reviews = await db.agencyReview.findMany({
+          where: { status: 'APPROVED' },
+          select: { id: true, displayName: true, rating: true, comment: true, createdAt: true },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          take: 3,
+        });
         return {
           destinations: destinations.map(destination),
           packages: packages.map(tour),
           hotels: await hotelCards(db, hotels),
           cars: cars.map(car),
+          reviews: reviews.map(review => ({ ...review, createdAt: review.createdAt.toISOString() })),
           content: await publicHomepage(db, path => catalogueCtaAvailable(db, path)),
         };
       }),

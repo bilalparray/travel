@@ -42,4 +42,7 @@ export class MediaService {
       reportProgress: true,
     });
   }
+  external(input: {url: string; mimeType: string; defaultAltText: string | null; width: number; height: number}) {
+    return this.http.post<MediaAssetDetails>(this.url + '/external', input);
+  }
 }

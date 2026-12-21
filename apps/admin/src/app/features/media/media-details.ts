@@ -43,6 +43,9 @@ import { MediaService } from './media.service';
           <dt>Type</dt>
           <dd>{{ image.mimeType }}</dd>
           </div><div>
+          <dt>Source</dt>
+          <dd>{{ image.source === 'EXTERNAL' ? 'External link' : 'ImageKit' }}</dd>
+          </div><div>
           <dt>Dimensions</dt>
           <dd>{{ image.width ?? '—' }} × {{ image.height ?? '—' }}</dd>
           </div><div>
@@ -74,7 +77,7 @@ import { MediaService } from './media.service';
             @if (image.used) {
               <p class="media-associated-warning">This image is used by website content. Deletion will remove every association and withdraw affected hero banners. These changes apply even if storage deletion needs to be retried.</p>
             } @else {
-              <p>{{ image.deletionPendingAt ? 'The image is no longer available for use. Retry to finish deleting it from ImageKit.' : 'Remove this image from the media library and ImageKit.' }}</p>
+              <p>{{ image.source === 'EXTERNAL' ? 'Remove this external link from the media library.' : image.deletionPendingAt ? 'The image is no longer available for use. Retry to finish deleting it from ImageKit.' : 'Remove this image from the media library and ImageKit.' }}</p>
             }
             <button #deleteButton type="button" class="admin-action media-delete" [disabled]="deleting() || saving()"
               (click)="confirmDelete(image, deleteButton)">
@@ -157,7 +160,9 @@ export class MediaDetailsPage {
 
   protected confirmDelete(image: MediaAssetDetails, trigger: HTMLElement) {
     this.confirmation.confirm(trigger, 'Delete image permanently',
-      image.used
+      image.source === 'EXTERNAL'
+        ? 'Remove this external image link and any website associations? Affected hero banners will be withdrawn.'
+        : image.used
         ? 'This image is associated with website content. Delete it from ImageKit and remove all associations? Affected hero banners will be withdrawn. This action cannot be undone.'
         : 'Delete this image from the media library and ImageKit? This action cannot be undone.',
       'Delete image', () => {

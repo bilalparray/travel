@@ -190,7 +190,7 @@ model AdminSession {
 
 model MediaAsset {
   id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  imagekitFileId String           @unique @map("imagekit_file_id") @db.VarChar(255)
+  imagekitFileId String?          @unique @map("imagekit_file_id") @db.VarChar(255)
   url            String
   mimeType       String           @map("mime_type") @db.VarChar(100)
   width          Int?
@@ -794,6 +794,28 @@ model HomepageBenefit {
 
   @@index([status, position])
   @@map("homepage_benefits")
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  HIDDEN
+
+  @@map("review_status")
+}
+
+model AgencyReview {
+  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  submissionKey String       @unique @map("submission_key") @db.Uuid
+  displayName   String       @map("display_name") @db.VarChar(80)
+  rating        Int          @db.SmallInt
+  comment       String       @db.VarChar(2000)
+  status        ReviewStatus @default(PENDING)
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([status, createdAt])
+  @@map("agency_reviews")
 }
 
 model HomepageFaq {

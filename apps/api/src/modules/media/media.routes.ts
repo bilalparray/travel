@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
-import { MEDIA_UPLOAD_CONCURRENCY } from '@tuktuk/shared';
+import { MEDIA_UPLOAD_CONCURRENCY, externalImageUrl, MEDIA_IMAGE_TYPES } from '@tuktuk/shared';
 import type { AuthConfig } from '../../config/auth.js';
 import { authenticationRequired, HttpError } from '../../errors/http-error.js';
 import { Prisma } from '../../generated/prisma/client.js';
@@ -128,6 +128,18 @@ export function createMediaRouter(
     } finally {
       activeUploads--;
     }
+  });
+  router.post('/external', owner, async (request, response) => {
+    if (!request.admin) throw authenticationRequired();
+    const input = parse(z.strictObject({
+      url: z.string().trim().max(2048).transform(value => externalImageUrl(value)).pipe(z.string()),
+      mimeType: z.enum(MEDIA_IMAGE_TYPES),
+      defaultAltText: z.string().trim().max(500).nullable(),
+      width: z.number().int().positive().max(32767),
+      height: z.number().int().positive().max(32767),
+    }), request.body);
+    const asset = await repository.create({ ...input, imagekitFileId: null }, request.admin.id);
+    response.status(201).json(asset);
   });
   router.patch('/:id', owner, async (request, response) => {
     if (!request.admin) throw authenticationRequired();

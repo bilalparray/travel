@@ -38,7 +38,7 @@ export class MediaPreview {
   readonly size = input<'thumbnail' | 'gallery'>('thumbnail');
   protected readonly url = computed(() => {
     try {
-      return imageKitVariant(this.asset().url, this.size());
+      return this.asset().source === 'EXTERNAL' ? this.asset().url : imageKitVariant(this.asset().url, this.size());
     } catch {
       return null;
     }

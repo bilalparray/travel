@@ -1,9 +1,9 @@
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { VehicleCategory } from '@tuktuk/shared';
 import { argon2id, hash } from 'argon2';
 import { z } from 'zod';
 import { PrismaClient } from '../src/generated/prisma/client.js';
+import { seedReferenceData } from '../src/database/reference-data.js';
 
 const adminSchema = z.object({
   email: z.email().max(254),
@@ -11,22 +11,6 @@ const adminSchema = z.object({
   password: z.string().min(12).max(256),
 });
 
-const amenities = [
-  { code: 'wifi', name: 'Wi-Fi' },
-  { code: 'parking', name: 'Parking' },
-  { code: 'air-conditioning', name: 'Air conditioning' },
-  { code: 'restaurant', name: 'Restaurant' },
-];
-
-const vehicleCategories = {
-  HATCHBACK: 'Hatchback',
-  SEDAN: 'Sedan',
-  SUV: 'SUV',
-  VAN: 'Van',
-  MINIBUS: 'Minibus',
-  BUS: 'Bus',
-  OTHER: 'Other',
-} satisfies Record<VehicleCategory, string>;
 
 async function seed() {
   if (process.env.NODE_ENV === 'production') {
@@ -65,16 +49,7 @@ async function seed() {
         create: { singleton: true },
         update: {},
       });
-      for (const amenity of amenities) {
-        await tx.amenity.upsert({ where: { code: amenity.code }, create: amenity, update: {} });
-      }
-      for (const code of Object.values(VehicleCategory)) {
-        await tx.vehicleCategoryRecord.upsert({
-          where: { code },
-          create: { code, slug: code.toLowerCase(), name: vehicleCategories[code] },
-          update: {},
-        });
-      }
+      await seedReferenceData(tx);
       if (admin && passwordHash) {
         await tx.adminAccount.upsert({
           where: { email: admin.email },

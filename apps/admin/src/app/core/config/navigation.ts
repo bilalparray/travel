@@ -25,6 +25,7 @@ export const navigation: readonly { label: string; links: readonly AdminLink[] }
       { path: 'bookings', label: 'Bookings', icon: 'pi-calendar' },
       { path: 'inquiries', label: 'Inquiries', icon: 'pi-inbox', roles: ['OWNER'] },
       { path: 'customers', label: 'Customers', icon: 'pi-users', roles: ['OWNER'] },
+      { path: 'reviews', label: 'Guest reviews', icon: 'pi-star', roles: ['OWNER'] },
     ],
   },
   {

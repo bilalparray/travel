@@ -333,6 +333,20 @@ test('reports missing provider configuration without blocking library reads', as
   assert.throws(() => loadMediaConfig({ IMAGEKIT_FOLDER: '/tuktuk/production' }));
 });
 
+test('external images use public HTTPS links and delete without contacting ImageKit', async context => {
+  const f = await fixture(context, false);
+  const input = { url: 'https://images.unsplash.com/photo-example?auto=format', mimeType: 'image/jpeg',
+    defaultAltText: 'Travel landscape', width: 1200, height: 800 };
+  assert.equal((await f.send('/media/external', 'POST', { ...input, url: 'https://localhost/image.jpg' })).status, 400);
+  assert.equal((await f.send('/media/external', 'POST', { ...input, url: 'http://example.com/image.jpg' })).status, 400);
+  const response = await f.send('/media/external', 'POST', input);
+  assert.equal(response.status, 201);
+  assert.equal((await response.json()).source, 'EXTERNAL');
+  f.row._count.agencySettings = 0;
+  assert.equal((await f.send('/media/' + id, 'DELETE')).status, 204);
+  assert.equal(f.state.deletes, 0);
+});
+
 test('holds two server upload slots and rejects a third until a slot is free', async (context) => {
   const f = await fixture(context);
   let release!: () => void;

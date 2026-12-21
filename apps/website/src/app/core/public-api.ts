@@ -16,6 +16,7 @@ import {
   type PublicHome,
   type PublicPage,
   type PublicSettings,
+  type ReviewInput, type PublicReview, type ReviewPage,
 } from '@tuktuk/shared';
 import { catchError, map, of, shareReplay, tap } from 'rxjs';
 
@@ -103,6 +104,14 @@ export class PublicApi {
 
   home() {
     return this.read<PublicHome>('/home');
+  }
+  reviews(page: string) {
+    return this.read<ReviewPage<PublicReview>>('/reviews', { page });
+  }
+  submitReview(input: ReviewInput, key: string) {
+    return this.http.post<{ received: true }>(this.base + '/reviews', input, {
+      headers: { 'Idempotency-Key': key }, timeout: 30000,
+    });
   }
   sendInquiry(body: InquiryRequest, key: string) {
     return this.http.post<{ received: true }>(this.base + '/inquiries', body, {

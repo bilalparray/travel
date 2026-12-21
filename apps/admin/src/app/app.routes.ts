@@ -73,6 +73,8 @@ export const routes: Routes = [
                             loadChildren: () => import('./features/agency/agency.routes').then(module =>
                               path === 'inquiries' ? module.inquiryRoutes : module.customerRoutes),
                           }
+                          : path === 'reviews'
+                            ? { canActivate: [ownerGuard], loadComponent: () => import('./features/reviews/review-list').then(module => module.ReviewList) }
                           : path === 'settings'
                             ? {
                               canActivate: [ownerGuard],

@@ -4,6 +4,7 @@ import { HttpError } from '../../errors/http-error.js';
 
 export const assetFields = {
   id: true,
+  imagekitFileId: true,
   url: true,
   mimeType: true,
   width: true,
@@ -20,6 +21,7 @@ export function mediaDetails({
   createdAt,
   updatedAt,
   id,
+  imagekitFileId,
   url,
   mimeType,
   width,
@@ -29,6 +31,7 @@ export function mediaDetails({
 }: Prisma.MediaAssetGetPayload<{ select: typeof assetFields }>): MediaAssetDetails {
   return {
     id,
+    source: imagekitFileId === null ? 'EXTERNAL' : 'IMAGEKIT',
     url,
     mimeType,
     width,

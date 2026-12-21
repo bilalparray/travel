@@ -9,10 +9,11 @@ import { CardGrid, ContactAction } from '../../../shared/catalogue-ui';
 import { YoutubePlayer } from '../../../shared/youtube-player';
 import { HomepageBannerSlider } from './homepage-banner';
 import { HomepageGallery } from './homepage-gallery';
+import { HomepageReviews } from './homepage-reviews';
 import { resized } from '../../../core/image';
 
 @Component({
-  imports: [RouterLink, CardGrid, ContactAction, YoutubePlayer, HomepageBannerSlider, HomepageGallery],
+  imports: [RouterLink, CardGrid, ContactAction, YoutubePlayer, HomepageBannerSlider, HomepageGallery, HomepageReviews],
   styleUrl: './home.css',
   template: `
     @let view = state();
@@ -207,6 +208,7 @@ import { resized } from '../../../core/image';
       </section>
         }
       }
+      <app-homepage-reviews [reviews]="home?.reviews ?? []" />
     </div>
   `,
 })

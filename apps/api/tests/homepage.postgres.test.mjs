@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { hash } from 'argon2';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -40,7 +41,7 @@ const home = async () => {
 };
 before(async () => {
   server = createApp({ config, repository: createAuthRepository(db) }, undefined, undefined, undefined, undefined,
-    undefined, createPublicRepository(db), undefined, undefined, service).listen(0, '127.0.0.1');
+    undefined, createPublicRepository(db), undefined, undefined, service, undefined, db).listen(0, '127.0.0.1');
   await once(server, 'listening');
   root = 'http://127.0.0.1:' + server.address().port + '/api/v1';
   for (const role of ['OWNER', 'MANAGER']) {
@@ -63,6 +64,43 @@ before(async () => {
 after(async () => {
   if (server) await new Promise(resolve => server.close(resolve));
   await db.$disconnect();
+});
+
+test('guest reviews require moderation, protect private fields and support duplicate retries', async () => {
+  const key = randomUUID();
+  const input = { displayName: 'Synthetic guest', rating: 5, comment: 'Disposable review test.' };
+  const submit = async (body, submissionKey = key) => fetch(root + '/public/reviews', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': submissionKey },
+    body: JSON.stringify(body),
+  });
+  assert.equal((await submit({ ...input, rating: 6 })).status, 400);
+  const duplicates = await Promise.all([submit(input), submit(input)]);
+  for (const response of duplicates) {
+    assert.equal(response.status, 201);
+    assert.deepEqual(await response.json(), { received: true });
+  }
+  assert.equal((await submit({ ...input, rating: 4 })).status, 409);
+  assert.equal((await request('/public/reviews')).body.total, 0);
+  assert.deepEqual((await request('/public/home')).body.reviews, []);
+  assert.equal((await request('/admin/reviews')).status, 401);
+  assert.equal((await request('/admin/reviews', 'GET', undefined, manager)).status, 403);
+  const pending = await request('/admin/reviews?status=PENDING', 'GET', undefined, owner);
+  assert.equal(pending.body.total, 1);
+  const review = pending.body.items[0];
+  const path = '/admin/reviews/' + review.id;
+  const approval = { status: 'APPROVED', updatedAt: review.updatedAt };
+  assert.equal((await request(path, 'PATCH', approval, owner, false)).status, 403);
+  const approved = await request(path, 'PATCH', approval, owner);
+  assert.equal(approved.status, 200);
+  const published = (await request('/public/reviews')).body.items[0];
+  assert.deepEqual(Object.keys(published).sort(), ['comment', 'createdAt', 'displayName', 'id', 'rating']);
+  assert.equal(published.rating, 5);
+  assert.deepEqual((await request('/public/home')).body.reviews, [published]);
+  assert.equal((await request(path, 'PATCH', approval, owner)).status, 409);
+  assert.equal((await request(path, 'PATCH', { status: 'HIDDEN', updatedAt: approved.body.updatedAt }, owner)).status, 200);
+  assert.equal((await request('/public/reviews')).body.total, 0);
+  assert.deepEqual((await request('/public/home')).body.reviews, []);
+  assert.equal(await db.auditLog.count({ where: { entityType: 'AGENCY_REVIEW', entityId: review.id } }), 2);
 });
 
 test('YouTube URLs are canonicalized, identify Shorts, and reject unsafe destinations', () => {

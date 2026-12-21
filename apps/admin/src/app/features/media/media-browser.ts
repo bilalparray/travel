@@ -66,7 +66,7 @@ import { MediaService } from './media.service';
             <article class="media-card">
               <app-media-preview [asset]="asset" />
               <strong>{{ asset.defaultAltText || 'Image without alt text' }}</strong>
-              <small>{{ asset.deletionPendingAt ? 'Deletion pending' : asset.used ? 'Used' : 'Unused' }} · {{ asset.mimeType }}</small>
+              <small>{{ asset.deletionPendingAt ? 'Deletion pending' : asset.used ? 'Used' : 'Unused' }} · {{ asset.source === 'EXTERNAL' ? 'External link' : 'ImageKit' }}</small>
               @if (picker()) {
                 <button
                   type="button"

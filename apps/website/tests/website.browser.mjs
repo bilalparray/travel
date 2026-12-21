@@ -243,6 +243,18 @@ async function html(path, expected = 200) {
 
 try {
   const serverHome = await html('/');
+  const health = await fetch(base + '/healthz');
+  assert.equal(health.status, 200);
+  assert.deepEqual(await health.json(), { status: 'ok' });
+  assert.equal(health.headers.get('cache-control'), 'no-store');
+  const favicon = await fetch(base + '/favicon.ico');
+  assert.equal(favicon.status, 200);
+  assert.match(favicon.headers.get('cache-control'), /must-revalidate/);
+  const fingerprinted = serverHome.match(/src="([^"]+-[A-Z0-9]{8}\.js)"/)?.[1];
+  assert.ok(fingerprinted, 'A fingerprinted script should be present in the production build.');
+  const staticScript = await fetch(new URL(fingerprinted, base));
+  assert.equal(staticScript.status, 200);
+  assert.match(staticScript.headers.get('cache-control'), /immutable/);
   assert.ok(/<h1[^>]*>\s*Find your next/.test(serverHome), 'SSR homepage heading is missing.');
   assert.ok(serverHome.includes('What kind of trip are you planning?'));
   assert.ok(!serverHome.includes('Frequently asked questions'));
@@ -479,7 +491,8 @@ try {
   }
   const phase13 = resolve('docs/website/screenshots/phase-13');
   await mkdir(phase13, { recursive: true });
-  const capture = name => page.screenshot({ path: resolve(phase13, name + '.png'), fullPage: true, animations: 'disabled' });
+  const capture = name => process.env.BOOKING_BROWSER_SKIP_BOOKING_SCREENSHOTS ? Promise.resolve() :
+    page.screenshot({ path: resolve(phase13, name + '.png'), fullPage: true, animations: 'disabled' });
   homepageContent = {
     banners: [
       { id: 'valley', title: 'Explore the river valley', subtitle: 'Travel ideas for your next trip', image,
@@ -555,6 +568,8 @@ try {
     if (width >= 1024) {
       await direct.waitFor({ state: 'hidden' });
       assert.equal(await page.locator('.contact-space').evaluate(el => el.getBoundingClientRect().height), 0);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await direct.waitFor({ state: 'visible' });
     } else {
       const [legalBox, dockBox] = await Promise.all([
         footer.getByRole('navigation', { name: 'Legal' }).boundingBox(),

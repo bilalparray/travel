@@ -187,6 +187,7 @@ export interface PublicPage {
 
 export interface PublicHome {
   content?: import('./homepage-content.js').HomepageContent;
+  reviews?: import('./review.js').PublicReview[];
   destinations: PublicDestinationCard[];
   packages: PublicPackageCard[];
   hotels: PublicHotelCard[];

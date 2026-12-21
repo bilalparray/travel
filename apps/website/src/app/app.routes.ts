@@ -1,4 +1,6 @@
-import type { Routes } from '@angular/router';
+import type { ActivatedRouteSnapshot, Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { PublicApi } from './core/public-api';
 import { PUBLIC_CATALOGUES } from '@tuktuk/shared';
 import {
   information,
@@ -14,6 +16,10 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./layouts/main-layout/main-layout').then((module) => module.MainLayout),
     children: [
+      { path: 'reviews', title: 'Guest reviews',
+        runGuardsAndResolvers: 'paramsOrQueryParamsChange',
+        resolve: { reviews: (route: ActivatedRouteSnapshot) => inject(PublicApi).reviews(/^[1-9]\d{0,3}$/.test(route.queryParamMap.get('page') ?? '') ? route.queryParamMap.get('page')! : '1') },
+        loadComponent: () => import('./features/reviews/reviews').then(module => module.Reviews) },
       { path: 'track-booking', loadComponent: () => import('./features/bookings/booking-tracking').then((m) => m.BookingTracking) },
       ...(['packages', 'hotels', 'cars'] as const).map((kind) => ({
         path: 'book/' + ({ packages: 'package', hotels: 'hotel', cars: 'car' } as const)[kind] + '/:slug',

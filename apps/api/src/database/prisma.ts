@@ -6,5 +6,8 @@ export function createPrismaClient() {
   if (!env.DATABASE_URL) {
     throw new Error('DATABASE_URL is required for database access.');
   }
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString: env.DATABASE_URL }) });
+  return new PrismaClient({ adapter: new PrismaPg({
+    connectionString: env.DATABASE_URL,
+    connectionTimeoutMillis: 5000,
+  }) });
 }

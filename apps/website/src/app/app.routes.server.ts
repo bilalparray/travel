@@ -3,6 +3,7 @@ import { PUBLIC_CATALOGUES } from '@tuktuk/shared';
 
 export const serverRoutes: ServerRoute[] = [
   { path: '', renderMode: RenderMode.Server },
+  { path: 'reviews', renderMode: RenderMode.Server },
   { path: 'track-booking', renderMode: RenderMode.Server,
     headers: { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow' } },
   ...['package', 'hotel', 'car'].map((service): ServerRoute => ({

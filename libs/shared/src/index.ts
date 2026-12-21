@@ -13,3 +13,4 @@ export * from './models/booking-time.js';
 export * from './models/customer-phone.js';
 export type * from './models/agency.js';
 export * from './models/homepage-content.js';
+export * from './models/review.js';
