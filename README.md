@@ -58,6 +58,8 @@ The login rate limiter runs per API process using the socket peer IP. Production
 
 ## Production deployments
 
+For step-by-step client provisioning and manual production deployment, see [README.production.md](README.production.md).
+
 Each agency uses an isolated deployment from this shared source. Follow [the production readiness and deployment guide](docs/production-readiness.md) and the example configuration in [deploy](deploy/). Run `npm run test:postgres` with an isolated local PostgreSQL server and `npm run test:browser` for release checks. The production bootstrap and migration commands are separate from development seeding.
 
 ImageKit credentials belong in the API environment. Store YouTube video IDs for embeds when the media feature is implemented. Hostinger Unlimited and Neon are the intended hosting targets.
