@@ -1,4 +1,4 @@
-@import 'primeicons/primeicons.css';
+﻿@import 'primeicons/primeicons.css';
 @import 'tailwindcss' source('../app');
 
 :root {
@@ -226,7 +226,10 @@ button:disabled {
 }
 .admin-profile-name {
   max-width: 12rem;
-  overflow-wrap: anywhere;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 0.875rem;
   font-weight: 600;
 }
@@ -234,6 +237,12 @@ button:disabled {
 .admin-account-details small {
   text-transform: capitalize;
 }
+.admin-account-menu.p-menu {
+  width: 16rem;
+  min-width: 0;
+  max-width: calc(100vw - 1rem);
+}
+
 .admin-account-details {
   padding: 0.6rem 0.85rem;
   font-weight: 600;

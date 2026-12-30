@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, output } from '@angular/core';
+﻿import { Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MenuModule } from 'primeng/menu';
 import { AdminPreferences } from '../../core/config/admin-theme';
@@ -49,7 +49,13 @@ import { AuthService } from '../../features/auth/services/auth.service';
           <span class="pi pi-angle-down" aria-hidden="true"></span>
         </button>
       }
-      <p-menu #accountMenu [popup]="true" [model]="accountActions()">
+      <p-menu
+        #accountMenu
+        [popup]="true"
+        appendTo="body"
+        styleClass="admin-account-menu"
+        [model]="accountActions()"
+      >
         <ng-template #start>
           @if (admin(); as account) {
             <div class="admin-account-details">
